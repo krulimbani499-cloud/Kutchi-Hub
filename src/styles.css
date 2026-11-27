@@ -370,6 +370,62 @@ html[data-native] img {
   -webkit-touch-callout: none; /* no long-press menu on buttons, links and pictures */
 }
 
+/*
+ * iPhone app only (html[data-native-ios]; its viewport-fit=cover is set in lib/native.ts): the page fills the whole screen, so
+ * keep content and buttons clear of the status bar / Dynamic Island, the home bar and (landscape) the side cut-outs.
+ * Android app and browsers: none of these rules apply. Bottom nav, WhatsApp button, offline and welcome screens carry their own env().
+ */
+/* Header: its white background runs up behind the status bar; the page still starts right under it. */
+html[data-native-ios] [data-site-header] {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+html[data-native-ios] [data-site-header],
+html[data-native-ios] [data-site-main],
+html[data-native-ios] [data-site-footer] {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+/* End of the page: the last footer links stay above the bottom navigation (about 3.75rem, phones) and the home bar. */
+html[data-native-ios] [data-site-footer] {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 3.75rem);
+}
+@media (min-width: 640px) {
+  html[data-native-ios] [data-site-footer] {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+/* Centred dialogs: centred in the safe part of the screen, never taller than it (they scroll inside). */
+html[data-native-ios] [data-dialog-content] {
+  top: calc(50% + (env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 2);
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1rem);
+  overflow-y: auto;
+}
+/* Sheets (e.g. All Filters from the bottom). */
+html[data-native-ios] [data-sheet="bottom"] {
+  max-height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 0.75rem));
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+}
+html[data-native-ios] :is([data-sheet="top"], [data-sheet="left"], [data-sheet="right"]) {
+  padding-top: calc(1.5rem + env(safe-area-inset-top, 0px));
+}
+html[data-native-ios] :is([data-sheet="top"], [data-sheet="left"], [data-sheet="right"]) > [data-sheet-close] {
+  top: calc(1rem + env(safe-area-inset-top, 0px));
+}
+html[data-native-ios] :is([data-sheet="left"], [data-sheet="right"]) {
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+}
+/* Messages at the top of the screen. */
+html[data-native-ios] [data-sonner-toaster][data-y-position="top"] {
+  top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+}
+/* Photo viewer side buttons in landscape (its top and bottom insets are in PhotoLightbox.tsx). */
+html[data-native-ios] :is([data-lightbox-close], [data-lightbox-next]) {
+  right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+html[data-native-ios] [data-lightbox-prev] {
+  left: max(0.75rem, env(safe-area-inset-left, 0px));
+}
+
 /* Phones: the two endless decorative animations repaint every frame (a moving gradient and a shining text), which a mid-range phone
    pays for all the time. They stand still there (the colours stay); tablets and desktops keep the motion. */
 @media (max-width: 767px) {

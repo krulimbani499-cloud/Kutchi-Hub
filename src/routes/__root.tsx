@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
+import { IOS_VIEWPORT, isIosApp, markIosDocument } from "@/lib/native";
 import { Header } from "@/components/layout/Header";
 import { DiwaliToran } from "@/components/diwali/DiwaliToran";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
@@ -136,9 +137,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       ldScript(websiteLd()),
       // Inside the iOS app: mark <html> before the page paints, so payment-related parts marked data-ios-hide never flash.
       // Inside either app (data-native): the app-like touch rules in styles.css (no text selection on buttons, no edge bounce).
+      // iOS app also gets its viewport-fit=cover tag here (same as markIosDocument), so nothing jumps after the first paint.
+      // This script can run again on page changes, so the tag is added only once.
       {
         children:
-          "try{var w=window,c=w.Capacitor,d=document.documentElement,ios=(c&&c.getPlatform&&c.getPlatform()==='ios')||!!(w.webkit&&w.webkit.messageHandlers&&w.webkit.messageHandlers.bridge);if(ios)d.setAttribute('data-native-ios','1');if(ios||(c&&c.isNativePlatform&&c.isNativePlatform()))d.setAttribute('data-native','1')}catch(e){}",
+          "try{var w=window,c=w.Capacitor,d=document.documentElement,ios=(c&&c.getPlatform&&c.getPlatform()==='ios')||!!(w.webkit&&w.webkit.messageHandlers&&w.webkit.messageHandlers.bridge);if(ios){d.setAttribute('data-native-ios','1');if(!document.querySelector('meta[data-ios-viewport]')){var m=document.createElement('meta');m.name='viewport';m.content='" +
+          IOS_VIEWPORT +
+          "';m.setAttribute('data-ios-viewport','1');document.head.appendChild(m)}}if(ios||(c&&c.isNativePlatform&&c.isNativePlatform()))d.setAttribute('data-native','1')}catch(e){}",
       },
     ],
     styles: [{ children: "html[data-native-ios] [data-ios-hide]{display:none!important}" }],
@@ -172,6 +177,7 @@ function RootComponent() {
   useEffect(() => {
     try {
       if (Capacitor.isNativePlatform()) document.documentElement.setAttribute("data-native", "1");
+      if (isIosApp()) markIosDocument();
     } catch {
       /* noop */
     }
@@ -213,7 +219,7 @@ function RootComponent() {
           <Header />
           {/* The Diwali toran hangs under the header but is NOT part of it: it scrolls away with the page (draws nothing outside the Diwali days). */}
           <DiwaliToran />
-          <main className="min-h-[70vh] flex-1 pb-16 sm:pb-0">
+          <main data-site-main className="min-h-[70vh] flex-1 pb-16 sm:pb-0">
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <Outlet />
           </main>

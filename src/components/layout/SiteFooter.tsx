@@ -30,7 +30,7 @@ export function SiteFooter() {
   const year = new Date().getFullYear();
   const t = useT();
   return (
-    <footer className="border-t border-border bg-card">
+    <footer data-site-footer className="border-t border-border bg-card">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <Link to="/" className="flex items-center gap-1 font-montserrat text-xl font-bold">

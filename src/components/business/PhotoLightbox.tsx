@@ -340,16 +340,17 @@ export function PhotoLightbox({
         className={`absolute right-3 z-10 ${ROUND_BTN}`}
         style={{ top: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}
         aria-label="Close"
+        data-lightbox-close
       >
         <X className="h-6 w-6" />
       </button>
 
       {total > 1 && (
         <>
-          <button type="button" onClick={() => go(-1)} className={`absolute left-3 top-1/2 z-10 hidden -translate-y-1/2 sm:flex ${ROUND_BTN}`} aria-label="Previous photo">
+          <button type="button" onClick={() => go(-1)} className={`absolute left-3 top-1/2 z-10 hidden -translate-y-1/2 sm:flex ${ROUND_BTN}`} aria-label="Previous photo" data-lightbox-prev>
             <ChevronLeft className="h-7 w-7" />
           </button>
-          <button type="button" onClick={() => go(1)} className={`absolute right-3 top-1/2 z-10 hidden -translate-y-1/2 sm:flex ${ROUND_BTN}`} aria-label="Next photo">
+          <button type="button" onClick={() => go(1)} className={`absolute right-3 top-1/2 z-10 hidden -translate-y-1/2 sm:flex ${ROUND_BTN}`} aria-label="Next photo" data-lightbox-next>
             <ChevronRight className="h-7 w-7" />
           </button>
           <Preload key={`next-${photos[(index + 1) % total].id}`} src={photos[(index + 1) % total].url} />

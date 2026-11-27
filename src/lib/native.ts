@@ -13,6 +13,29 @@ export function isIosApp(): boolean {
 }
 
 /**
+ * iOS app only: viewport-fit=cover makes env(safe-area-inset-*) report the real status bar / Dynamic Island / home bar
+ * sizes (the padding rules are in styles.css, html[data-native-ios]). NOT in the page's normal viewport tag on purpose:
+ * in the Android app it switches Capacitor's own inset handling (the header would then go under the Android status bar),
+ * and in browsers it changes the landscape layout.
+ */
+export const IOS_VIEWPORT = "width=device-width, initial-scale=1, viewport-fit=cover";
+
+/**
+ * Marks <html> as the iOS app and adds IOS_VIEWPORT as its own, extra tag (the last viewport tag wins). The page's own tag
+ * is left untouched, so React still recognises it. The head script in __root.tsx does the same before the first paint;
+ * calling this again changes nothing.
+ */
+export function markIosDocument(): void {
+  document.documentElement.setAttribute("data-native-ios", "1");
+  if (document.querySelector("meta[data-ios-viewport]")) return;
+  const meta = document.createElement("meta");
+  meta.name = "viewport";
+  meta.content = IOS_VIEWPORT;
+  meta.setAttribute("data-ios-viewport", "1");
+  document.head.appendChild(meta);
+}
+
+/**
  * Is this native plugin usable right now? iOS app only, on purpose: the Android app is left exactly as it is (it has no
  * push / Firebase setup, and its installed versions do not contain these plugins).
  */
