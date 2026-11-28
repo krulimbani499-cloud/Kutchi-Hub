@@ -65,6 +65,29 @@ export function composeHomeBanners<T extends OrderableBanner>(local: readonly T[
   return limit === undefined ? merged : merged.slice(0, limit);
 }
 
+/** How many banners a category shows: more with "All locations", where the banners of every city come together. */
+export const CATEGORY_BANNER_LIMIT_CITY = 10;
+export const CATEGORY_BANNER_LIMIT_ALL = 20;
+
+/**
+ * The category banners a visitor gets: fair rotation order, then capped. With "All locations" the same picture with the same
+ * link (saved once for each city) shows only once, the copy with the highest priority; a city's own list is not de-duplicated.
+ */
+export function pickCategoryBanners<
+  T extends OrderableBanner & { image_url: string; cta_url: string | null },
+>(banners: readonly T[], allLocations: boolean, rand: () => number = Math.random): T[] {
+  const ordered = shuffleByPriority(banners, rand);
+  if (!allLocations) return ordered.slice(0, CATEGORY_BANNER_LIMIT_CITY);
+  const seen = new Set<string>();
+  const unique = ordered.filter((b) => {
+    const key = JSON.stringify([b.image_url.trim(), b.cta_url?.trim() ?? ""]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return unique.slice(0, CATEGORY_BANNER_LIMIT_ALL);
+}
+
 /** Same city, ignoring upper/lower case and surrounding spaces (the same rule the database query uses). */
 export function sameCity(a: string | null | undefined, b: string | null | undefined): boolean {
   return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();

@@ -25,10 +25,14 @@ export function MarketingBanner({ intervalMs = 4500, placement = "home_top" }: P
   // Fair rotation: higher priority first, the same priority in random order, decided once per page view (never by date).
   const banners = useShuffledBanners(fetched);
   const [index, setIndex] = useState(0);
-
-  useEffect(() => {
+  // Which banners the slider holds, in order. A different list (another city, new data) starts again at its first banner,
+  // already while this render runs: an effect would be too late, the old slide number may not exist in the new list.
+  const listKey = banners.map((b) => b.id).join("|");
+  const [shownList, setShownList] = useState(listKey);
+  if (shownList !== listKey) {
+    setShownList(listKey);
     setIndex(0);
-  }, [banners.length]);
+  }
 
   // The slides only turn while the banner is on screen and the app / tab is in front: no timer, no re-render, no picture download
   // for a banner nobody can see (scrolled away, another tab, the app in the background).
@@ -50,14 +54,17 @@ export function MarketingBanner({ intervalMs = 4500, placement = "home_top" }: P
   }, []);
 
   const rotating = banners.length > 1 && onScreen && tabVisible;
+  // The timer starts afresh for each new list.
   useEffect(() => {
     if (!rotating) return;
     const t = setInterval(() => setIndex((i) => (i + 1) % banners.length), intervalMs);
     return () => clearInterval(t);
-  }, [rotating, banners.length, intervalMs]);
+  }, [rotating, listKey, banners.length, intervalMs]);
 
   if (banners.length === 0) return null;
-  const current = banners[index]!;
+  // Never point past the end of the list.
+  const shown = index < banners.length ? index : 0;
+  const current = banners[shown]!;
   const carouselHasMobile = bannerCarouselHasMobileImage(banners);
 
   return (
@@ -67,16 +74,16 @@ export function MarketingBanner({ intervalMs = 4500, placement = "home_top" }: P
         {current.cta_url ? (
           // An address typed on the banner wins ...
           <a href={current.cta_url} target="_blank" rel="noreferrer" className="block">
-            <BannerImage banner={current} carouselHasMobile={carouselHasMobile} priority={placement === "home_top" && index === 0} />
+            <BannerImage banner={current} carouselHasMobile={carouselHasMobile} priority={placement === "home_top" && shown === 0} />
           </a>
         ) : current.business_slug ? (
           // ... otherwise a banner made for a business opens that business's page.
           <Link to="/business/$slug" params={{ slug: current.business_slug }} className="block">
-            <BannerImage banner={current} carouselHasMobile={carouselHasMobile} priority={placement === "home_top" && index === 0} />
+            <BannerImage banner={current} carouselHasMobile={carouselHasMobile} priority={placement === "home_top" && shown === 0} />
           </Link>
         ) : (
           <div className="block">
-            <BannerImage banner={current} carouselHasMobile={carouselHasMobile} priority={placement === "home_top" && index === 0} />
+            <BannerImage banner={current} carouselHasMobile={carouselHasMobile} priority={placement === "home_top" && shown === 0} />
           </div>
         )}
 
@@ -106,7 +113,7 @@ export function MarketingBanner({ intervalMs = 4500, placement = "home_top" }: P
                   aria-label={`Show banner ${i + 1}`}
                   onClick={() => setIndex(i)}
                   className={`h-1.5 rounded-full transition-all ${
-                    i === index ? "w-6 bg-white" : "w-1.5 bg-white/60"
+                    i === shown ? "w-6 bg-white" : "w-1.5 bg-white/60"
                   }`}
                 />
               ))}

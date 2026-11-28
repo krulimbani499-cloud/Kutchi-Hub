@@ -8,6 +8,7 @@ import { useShuffledBanners } from "@/hooks/useShuffledBanners";
 
 interface Props {
   categoryId: string;
+  /** The city the page is about. "" = the page asks for every city. Left out = the city chosen in the header. */
   city?: string | null;
   intervalMs?: number;
   /** Banners the page already loaded (for this category and city), so nothing is fetched and nothing pops in later. */
@@ -40,7 +41,9 @@ export function useCategoryBanners(categoryId: string | null | undefined, city?:
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const pageCity = city?.trim() || null;
-  const activeCity = pageCity ?? selectedCity?.trim() ?? null;
+  // A city given as text, even "" (the search page with city=all), is the page's own decision: "" means every city, so the
+  // header's city is not used in its place.
+  const activeCity = typeof city === "string" ? pageCity : selectedCity?.trim() || null;
   const { data, isPending } = useQuery({
     ...categoryBannersQuery(categoryId ?? "", activeCity),
     // Only a page that named its city can hand over banners (they were loaded for exactly that city).
@@ -56,16 +59,21 @@ export function CategoryBanner({ categoryId, city, intervalMs = 4500, initialBan
   // the server-rendered page): those stay as they are, so the first banner does not change after the page appears.
   const banners = useShuffledBanners(fetched, initialBanners !== undefined);
   const [index, setIndex] = useState(0);
-
-  useEffect(() => {
+  // Which banners the slider holds, in order. A different list (another category or city, new data) starts again at its first
+  // banner, already while this render runs: an effect would be too late, the old slide number may not exist in the new list.
+  const listKey = banners.map((b) => b.id).join("|");
+  const [shownList, setShownList] = useState(listKey);
+  if (shownList !== listKey) {
+    setShownList(listKey);
     setIndex(0);
-  }, [banners.length]);
+  }
 
+  // The timer starts afresh for each new list.
   useEffect(() => {
     if (banners.length <= 1) return;
     const t = setInterval(() => setIndex((i) => (i + 1) % banners.length), intervalMs);
     return () => clearInterval(t);
-  }, [banners.length, intervalMs]);
+  }, [listKey, banners.length, intervalMs]);
 
   if (!settled && reserveSpace) {
     // Same frame and same box shape as the banner (2:1 on phones, 3:1 from md up), so the swap changes nothing around it.
@@ -78,7 +86,9 @@ export function CategoryBanner({ categoryId, city, intervalMs = 4500, initialBan
     );
   }
   if (banners.length === 0) return null;
-  const current = banners[index]!;
+  // Never point past the end of the list.
+  const shown = index < banners.length ? index : 0;
+  const current = banners[shown]!;
   const carouselHasMobile = bannerCarouselHasMobileImage(banners);
 
   return (
@@ -119,7 +129,7 @@ export function CategoryBanner({ categoryId, city, intervalMs = 4500, initialBan
                   aria-label={`Show banner ${i + 1}`}
                   onClick={() => setIndex(i)}
                   className={`h-1.5 rounded-full transition-all ${
-                    i === index ? "w-6 bg-white" : "w-1.5 bg-white/60"
+                    i === shown ? "w-6 bg-white" : "w-1.5 bg-white/60"
                   }`}
                 />
               ))}

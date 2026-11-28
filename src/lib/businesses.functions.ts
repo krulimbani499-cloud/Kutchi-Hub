@@ -3,7 +3,7 @@ import { notFound } from "@tanstack/react-router";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { activeEnterpriseBusinessIds, authEmailsByIds, createServerSupabaseClient, findAuthUserByEmail, uniqueBusinessSlug } from "./businesses.server";
-import { BANNER_PLACEMENTS, composeHomeBanners, shuffleByPriority, showsInAllLocations, type BannerPlacement } from "./banner-rules";
+import { BANNER_PLACEMENTS, composeHomeBanners, pickCategoryBanners, showsInAllLocations, type BannerPlacement } from "./banner-rules";
 import { completionChecklist, publishGaps } from "./listing-completeness";
 import { cachedFor, clearCached, clearPublicCaches } from "./server-cache";
 import { MEMORY_TTL_S } from "./cache-policy";
@@ -967,16 +967,17 @@ async function runBannerAdsForCategory(data: { categoryId: string; city?: string
       .eq("active", true)
       .lte("start_at", now)
       .or(`end_at.is.null,end_at.gte.${now}`);
-    // No city given => banners from all cities (unchanged behaviour).
+    // No city given ("All locations") => banners from all cities.
     if (data.city) query = query.ilike("city", exactIlike(data.city));
-    // Priority first, then a random order inside each priority (never by date); the cap of 10 cuts a random few.
     const { data: banners, error } = await query.order("priority", { ascending: false }).limit(200);
     if (error) throw new Error(error.message);
-    return shuffleByPriority(banners ?? []).slice(0, 10).map((banner) => ({
+    const cleaned = (banners ?? []).map((banner) => ({
       ...banner,
       image_url: normalizeBannerImageUrl(banner.image_url),
       mobile_image_url: banner.mobile_image_url ? normalizeBannerImageUrl(banner.mobile_image_url) : null,
     }));
+    // Priority first, then a random order inside each priority (never by date), then the cap (and no repeats in "All locations").
+    return pickCategoryBanners(cleaned, !data.city);
 }
 
 const bannerInputSchema = z.object({
