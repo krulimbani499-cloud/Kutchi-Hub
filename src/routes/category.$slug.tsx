@@ -75,7 +75,7 @@ function CategoryPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-5 sm:py-6">
       <ResultsHeader category={category} total={total} landing={{ categories: true }} />
-      {total > 0 && <LandingIntro paragraphs={copy.intro} />}
+      <LandingIntro paragraphs={copy.intro} />
 
       {cityLinks.length > 0 && (
         <LinkChips title={`${category.name} by city`}>

@@ -255,6 +255,16 @@ export function categoryCopy(o: { category: string; facts: LandingFacts; cities:
   const topCities = cities.slice(0, 3).map((x) => x.name);
   const head = `Top ${cat}`;
 
+  // A category nobody is listed under yet: its own wording ("0 Listings" is not a title). The page is noindex.
+  if (n === 0) {
+    return tidyCopy({
+      title: fitTitle([`${cat} Directory | ${SITE_NAME}`, `${cat} | ${SITE_NAME}`, cat]),
+      description: `No business is listed under ${cat} on ${SITE_NAME} yet. Browse other categories or add your business to the directory.`,
+      intro: [`${SITE_NAME} has no business listed under ${cat} yet. If you run one, add it to the directory so customers can call or WhatsApp you.`],
+      faq: [],
+    });
+  }
+
   const title = fitTitle([
     ...(c > 1 ? [`${head} – ${n} Listings in ${c} Cities | ${SITE_NAME}`, `${head} – ${n} Listings in ${c} Cities`] : []),
     `${head} – ${n} ${plural(n, "Listing", "Listings")} | ${SITE_NAME}`,
@@ -414,12 +424,10 @@ export function openingHoursSpecs(hours: unknown): Array<{ "@type": "OpeningHour
   return out;
 }
 
-/** "Prayag Enterprise – Building Materials in Himatnagar | Kutchi Hub" */
+/** "Prayag Enterprise – Building Materials in Himatnagar | Kutchi Hub"; over 60 characters the " | Kutchi Hub" is left off. */
 export function businessTitle(name: string, category: string | null | undefined, city: string | null | undefined): string {
   const cat = category?.trim();
   const c = city?.trim();
-  if (cat && c) return `${name} – ${cat} in ${c} | ${SITE_NAME}`;
-  if (cat) return `${name} – ${cat} | ${SITE_NAME}`;
-  if (c) return `${name} in ${c} | ${SITE_NAME}`;
-  return `${name} | ${SITE_NAME}`;
+  const base = cat && c ? `${name} – ${cat} in ${c}` : cat ? `${name} – ${cat}` : c ? `${name} in ${c}` : name;
+  return fitTitle([`${base} | ${SITE_NAME}`, base]);
 }

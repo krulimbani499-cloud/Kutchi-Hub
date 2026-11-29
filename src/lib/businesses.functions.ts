@@ -2580,7 +2580,8 @@ async function runCategoryPageData(data: { slug: string }) {
         .limit(60),
     ]);
     const category = categories.find((c) => c.slug === data.slug);
-    if (!category) throw new Error("Category not found");
+    // An address that names no category is a normal "not found" (404), not a server error (500).
+    if (!category) throw notFound();
     if (error) throw new Error(error.message);
 
     const listings = withRatingSummary(businesses);
@@ -2675,17 +2676,17 @@ async function runCityCategoryPageData(data: { city: string; category: string })
     const slug = citySlug(data.city);
     const { dir, categories } = await loadDirectory();
     const category = categories.find((c) => c.slug === data.category);
-    if (!category) throw new Error("Category not found");
+    if (!category) throw notFound();
     const entry = dir.cities.get(slug);
-    const cityName = entry?.name ?? prettySlug(slug);
+    const pair = entry?.categories.find((c) => c.slug === data.category);
+    // A city x category page exists only where at least one business does: otherwise "not found" (404).
+    if (!entry || !pair) throw notFound();
+    const cityName = entry.name;
     const keywords = (category.seo_keywords as string | null | undefined) ?? null;
     const categoryRow = category as unknown as Tables<"categories">;
-    // A pair with no business (or a city nobody uses): an empty page (noindex), and not a database query.
-    const pair = entry?.categories.find((c) => c.slug === data.category);
     // Links to neighbouring landing pages (every one of them has at least one business).
-    const otherCategories = (entry?.categories ?? []).filter((c) => c.slug !== data.category).slice(0, 10);
+    const otherCategories = entry.categories.filter((c) => c.slug !== data.category).slice(0, 10);
     const otherCities = (dir.categories.get(data.category)?.cities ?? []).filter((c) => c.slug !== slug).slice(0, 10);
-    if (!entry || !pair) return { cityName, citySlug: slug, category: categoryRow, businesses: [], total: 0, keywords, otherCategories, otherCities };
 
     const { data: businesses, error } = await supabase
       .from("businesses")

@@ -24,7 +24,7 @@ export const Route = createFileRoute("/travel/flight-booking")({
 
 const TABS = [
   { label: "Flight", to: "/travel/flight-booking", active: true },
-  { label: "Hotel", to: "/search", search: { category: "hotels" } },
+  { label: "Hotel", to: "/category/$slug", params: { slug: "hotels" } },
   { label: "Bus", to: "/search", search: { category: "bus" } },
   { label: "Train", to: "/search", search: { category: "train" } },
   { label: "Car Rentals", to: "/search", search: { category: "car-rentals" } },
@@ -85,6 +85,7 @@ function FlightBookingPage() {
               key={t.label}
               to={t.to}
               search={"search" in t ? t.search : undefined}
+              params={"params" in t ? t.params : undefined}
               className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
                 "active" in t && t.active
                   ? "bg-primary text-primary-foreground"

@@ -22,7 +22,7 @@ import { FileText, Link2 } from "lucide-react";
 import { RichText } from "@/components/RichText";
 import { safeHttpsHref } from "@/lib/url";
 import { supabase } from "@/integrations/supabase/client";
-import { BUSINESS_PHOTOS_BUCKET, SIGNED_BUSINESS_PHOTO_TTL_SECONDS, getBusinessPhotoStorageKey } from "@/lib/business-photos";
+import { BUSINESS_PHOTOS_BUCKET, SIGNED_BUSINESS_PHOTO_TTL_SECONDS, getBusinessPhotoStorageKey, publicPhotoPath } from "@/lib/business-photos";
 import { Instagram, Facebook, Youtube } from "lucide-react";
 import { StarRating } from "./StarRating";
 import { BusinessMap } from "./BusinessMap";
@@ -174,6 +174,8 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
     return [all[at], ...all.slice(0, at), ...all.slice(at + 1)];
   }, [photos, business.featured_image]);
   const coverSrc = business.featured_image_url ?? galleryPhotos[0]?.url ?? null;
+  // What the photos on this page are called for search engines: "<Business> <City> <category>".
+  const photoAlt = [business.name, business.city, business.categories?.name].filter(Boolean).join(" ");
   const discountActive =
     typeof business.app_discount_percent === "number" &&
     business.app_discount_percent > 0 &&
@@ -277,10 +279,12 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
             >
               {/* Whole picture over a blurred copy of itself: nothing cropped, no empty sides. */}
               <BlurFillImage
-                src={coverSrc}
-                alt={business.name}
+                src={publicPhotoPath(coverSrc, 1200)}
+                originalSrc={coverSrc}
+                alt={photoAlt}
                 loading="eager"
-                width={1200}
+                priority
+                dimensions={{ width: 1200, height: 900 }}
                 fallback={
                   <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-orange-100 to-orange-50 text-5xl font-bold text-primary">
                     {business.name.charAt(0)}
@@ -625,10 +629,11 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
                   >
                     <div className="aspect-square w-full">
                       <BlurFillImage
-                        src={photo.url}
-                        alt={photo.caption ?? "Business photo"}
+                        src={publicPhotoPath(photo.url, 480)}
+                        originalSrc={photo.url}
+                        alt={photoAlt}
                         loading="lazy"
-                        width={480}
+                        dimensions={{ width: 480, height: 480 }}
                         imgClassName="transition-transform hover:scale-105"
                       />
                     </div>

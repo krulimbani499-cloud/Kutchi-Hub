@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useBusinessPhotoSrc } from "./BusinessPhotoImage";
 import { SafeImage } from "./SafeImage";
+import { getBusinessPhotoStorageKey } from "@/lib/business-photos";
 
 /** Photos that are not in the first view are signed at the latest this long after they appear. */
 const LATE_MS = 5000;
@@ -15,15 +16,21 @@ const LATE_MS = 5000;
  * No picture, or one that fails to load: `fallback`.
  */
 export function BlurFillImage({
-  src,
+  src: primarySrc,
+  originalSrc,
   alt,
   loading = "lazy",
   fallback,
   imgClassName = "",
   width,
   priority = false,
+  dimensions,
 }: {
   src: string | null | undefined;
+  /** Used if `src` fails to load (the stored photo behind a public /photo address). */
+  originalSrc?: string | null;
+  /** width / height attributes of the picture. */
+  dimensions?: { width: number; height: number };
   alt: string;
   loading?: "eager" | "lazy";
   fallback?: ReactNode;
@@ -39,7 +46,11 @@ export function BlurFillImage({
   // when they come near the screen, or at the latest after LATE_MS (a card inside a swipe row is clipped by the row, so it only "comes near"
   // when swiped to; by then its photo is usually ready already).
   const wrapRef = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(priority || loading === "eager" || typeof IntersectionObserver === "undefined");
+  const [primaryFailed, setPrimaryFailed] = useState<string | null>(null);
+  const src = originalSrc && primarySrc && primaryFailed === primarySrc ? originalSrc : primarySrc;
+  // An address that needs no signing is written at once, also by the server (the browser's own loading="lazy" delays it).
+  const direct = !!src && getBusinessPhotoStorageKey(src) === null;
+  const [near, setNear] = useState(priority || loading === "eager" || direct || typeof IntersectionObserver === "undefined");
   useEffect(() => {
     if (near) return;
     const el = wrapRef.current;
@@ -54,7 +65,7 @@ export function BlurFillImage({
     }
     return () => { clearTimeout(timer); io?.disconnect(); };
   }, [near]);
-  const { src: resolved, fallBackToOriginal } = useBusinessPhotoSrc(near ? src : null, width);
+  const { src: resolved, fallBackToOriginal } = useBusinessPhotoSrc(near || direct ? src : null, width);
   // Remember WHICH url failed / was measured, so a changed photo is handled again.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [shape, setShape] = useState<{ src: string; ratio: number } | null>(null);
@@ -101,10 +112,15 @@ export function BlurFillImage({
         alt={alt}
         loading={priority ? "eager" : loading}
         fetchPriority={priority ? "high" : undefined}
+        width={dimensions?.width}
+        height={dimensions?.height}
         className={`relative h-full w-full transition-opacity duration-200 ${
           known === null ? "object-contain opacity-0" : tall ? "object-cover object-center" : "object-contain"
         } ${imgClassName}`}
-        onFail={() => { if (!fallBackToOriginal()) setFailedSrc(resolved); }}
+        onFail={() => {
+          if (originalSrc && primarySrc && src === primarySrc && originalSrc !== primarySrc) setPrimaryFailed(primarySrc);
+          else if (!fallBackToOriginal()) setFailedSrc(resolved);
+        }}
         onLoad={(img) => {
           if (img.naturalWidth > 0 && img.naturalHeight > 0) setShape({ src: resolved, ratio: img.naturalWidth / img.naturalHeight });
         }}

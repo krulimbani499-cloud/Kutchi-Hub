@@ -4,8 +4,10 @@ import { queryOptions } from "@tanstack/react-query";
 import { getBusinessBySlug } from "@/lib/businesses.functions";
 import { BusinessDetail } from "@/components/business/BusinessDetail";
 import { plainPreview } from "@/lib/rich-text";
-import { BASE_URL, SITE_NAME, breadcrumbLd, ldScript } from "@/lib/seo";
+import { BASE_URL, NOINDEX_META, SITE_NAME, absoluteUrl, breadcrumbLd, ldScript } from "@/lib/seo";
 import { businessTitle, citySlug, comboPath, openingHoursSpecs } from "@/lib/seo-landing";
+import { publicPhotoPath } from "@/lib/business-photos";
+import ogImage from "@/assets/kutchi-hub-og.jpg";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
@@ -21,6 +23,7 @@ export const Route = createFileRoute("/business/$slug")({
     const ld = loaderData as
       | {
           business?: {
+            slug?: string;
             name?: string;
             city?: string;
             state?: string;
@@ -41,12 +44,15 @@ export const Route = createFileRoute("/business/$slug")({
             price_range?: string | null;
             categories?: { name?: string; slug?: string } | null;
           };
+          photos?: Array<{ url: string }>;
           avgRating?: number;
           reviewCount?: number;
           reviews?: Array<{ rating: number; comment: string | null; created_at: string; profiles?: { display_name: string | null } | null }>;
         }
       | undefined;
     const b = ld?.business;
+    // Not found, awaiting review or failed to load: no canonical, no structured data, and not for search results.
+    if (!b) return { meta: [{ title: `Business not found | ${SITE_NAME}` }, NOINDEX_META] };
     const name = b?.name ?? params.slug.replace(/-/g, " ");
     const city = b?.city ?? "";
     const cat = b?.categories?.name ?? "";
@@ -56,8 +62,14 @@ export const Route = createFileRoute("/business/$slug")({
     const desc = b?.description
       ? plainPreview(String(b.description)).slice(0, 155) || `${name} on Kutchi Hub`
       : `${name}${cat ? ` · ${cat}` : ""}${city ? ` in ${city}` : ""}. View reviews, hours, phone and directions on Kutchi Hub.`;
-    const image = b?.featured_image_url || b?.featured_image || null;
-    const url = `${BASE_URL}/business/${params.slug}`;
+    // The first photo (the cover, else the first of the gallery) as a full address that does not expire.
+    const photoPath = publicPhotoPath(b.featured_image_url || b.featured_image || ld?.photos?.[0]?.url, 1200);
+    // Only something that is an address (a stored value that is not a picture is left as it is, and would not load).
+    const photo = photoPath && /^(\/|https?:\/\/)/.test(photoPath) ? absoluteUrl(photoPath) : undefined;
+    // A link preview without a photo shows the Kutchi Hub picture.
+    const shareImage = photo ?? `${BASE_URL}${ogImage}`;
+    const path = `/business/${b.slug ?? params.slug}`;
+    const url = `${BASE_URL}${path}`;
     const meta: Array<Record<string, string>> = [
       { title },
       { name: "description", content: desc },
@@ -67,34 +79,32 @@ export const Route = createFileRoute("/business/$slug")({
       { property: "og:url", content: url },
       { property: "og:site_name", content: SITE_NAME },
       { property: "og:locale", content: "en_IN" },
-      { name: "twitter:card", content: image ? "summary_large_image" : "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: desc },
+      { property: "og:image", content: shareImage },
+      { name: "twitter:image", content: shareImage },
     ];
-    if (image && image.startsWith("http")) {
-      meta.push({ property: "og:image", content: image });
-      meta.push({ name: "twitter:image", content: image });
-    }
     const jsonLd: Record<string, unknown> = {
       "@context": "https://schema.org",
       "@type": "LocalBusiness",
       name,
       description: desc,
       url,
-      address: b?.address ? {
+      address: b.address || city ? {
         "@type": "PostalAddress",
-        streetAddress: b.address,
-        addressLocality: city,
-        addressRegion: b?.state ?? undefined,
-        postalCode: b?.pincode ?? undefined,
+        streetAddress: b.address || undefined,
+        addressLocality: city || undefined,
+        addressRegion: b.state || undefined,
+        postalCode: b.pincode || undefined,
         addressCountry: "IN",
       } : undefined,
       telephone: (() => {
         const t = [b?.phone, b?.phone_secondary].filter((n): n is string => !!n);
         return t.length === 0 ? undefined : t.length === 1 ? t[0] : t;
       })(),
-      // Only a full address works in structured data (a stored photo key is not one).
-      image: image && image.startsWith("http") ? image : undefined,
+      // Only a real photo of the business (never the site's own picture).
+      image: photo,
     };
     if (typeof b?.latitude === "number" && typeof b?.longitude === "number") {
       jsonLd.geo = { "@type": "GeoCoordinates", latitude: b.latitude, longitude: b.longitude };
@@ -109,7 +119,7 @@ export const Route = createFileRoute("/business/$slug")({
     // "9:00 AM - 1:00 PM, 3:00 PM - 8:00 PM" -> two 24-hour entries; "Closed" -> none (see openingHoursSpecs).
     const specs = openingHoursSpecs(b?.hours);
     if (specs.length > 0) jsonLd.openingHoursSpecification = specs;
-    if (reviewCount > 0) {
+    if (reviewCount > 0 && rating > 0) {
       jsonLd.aggregateRating = {
         "@type": "AggregateRating",
         ratingValue: rating,
@@ -139,7 +149,7 @@ export const Route = createFileRoute("/business/$slug")({
             ...(city ? [{ name: city, url: `/city/${citySlug(city)}` }] : []),
             // The category inside its city: the page this business is listed on.
             ...(cat && city && b?.categories?.slug ? [{ name: cat, url: comboPath(city, b.categories.slug) }] : cat && b?.categories?.slug ? [{ name: cat, url: `/category/${b.categories.slug}` }] : []),
-            { name, url: `/business/${params.slug}` },
+            { name, url: path },
           ]),
         ),
       ],

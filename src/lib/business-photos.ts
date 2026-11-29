@@ -24,9 +24,29 @@ export function getBusinessPhotoStorageKey(value: string | null | undefined) {
   return trimmed.split(/[?#]/)[0] || null;
 }
 
-export function getBusinessPhotoDisplayUrl(value: string | null | undefined) {
-  const key = getBusinessPhotoStorageKey(value);
-  if (!key) return value ?? null;
+/** The widths the public photo address serves (a fixed list, so nobody can ask for endless new sizes). */
+export const PUBLIC_PHOTO_WIDTHS = [480, 1200] as const;
+export type PublicPhotoWidth = (typeof PUBLIC_PHOTO_WIDTHS)[number];
 
-  return `/api/public/business-photo?key=${encodeURIComponent(key)}`;
+/**
+ * The ONE kind of file the public address serves, a listing photo as the uploaders name it: "<business id>/<file id>.<picture type>".
+ * An exact allowlist: product pictures (".../products/..."), PDF catalogs and every other name do not match.
+ */
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const LISTING_PHOTO_KEY = new RegExp(`^(${UUID})/${UUID}\\.(?:jpe?g|png|webp|avif|JPE?G|PNG|WEBP|AVIF)$`);
+
+/** The business whose folder a listing photo is in, or null when the key is not a listing photo. */
+export function listingPhotoBusinessId(key: string): string | null {
+  return LISTING_PHOTO_KEY.exec(key)?.[1] ?? null;
+}
+
+/**
+ * A stored photo as an address that never changes (/photo/<key>?w=1200, routes/photo.$.ts), so it can be written into the
+ * server-rendered page, og:image and JSON-LD. A signed URL cannot: it expires. Anything that is not a stored picture is returned
+ * as it was.
+ */
+export function publicPhotoPath(value: string | null | undefined, width: PublicPhotoWidth): string | null {
+  const key = getBusinessPhotoStorageKey(value);
+  if (!key || !listingPhotoBusinessId(key)) return value?.trim() || null;
+  return `/photo/${key}?w=${width}`;
 }

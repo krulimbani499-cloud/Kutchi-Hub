@@ -2,18 +2,18 @@ import { Fragment, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { listingCountLabel, resultsHeading } from "@/lib/search-filters";
+import { citySlug } from "@/lib/seo-landing";
 
 type Crumb = {
   label: string;
-  /** Where it goes: the search page with these filters, or (landing pages) the landing page of the city / category. */
-  to?: { city?: string; category?: string; q?: string };
+  /** Where it goes: the city / category page. */
   landing?: { kind: "categories" } | { kind: "city"; slug: string } | { kind: "category"; slug: string };
 };
 
 /**
  * The top of the results: the trail "Home › City › Category › 24+ Listings" and the heading "Top Dentists in Bhuj".
  * `total` is null while the first answer is still loading (the trail then ends at the category).
- * Landing pages pass `landing`: their city / category crumbs then link to the city / category pages (not to the search page).
+ * The city / category crumbs link to the city / category pages. Landing pages pass `landing` (their own city address part).
  */
 export function ResultsHeader({
   q,
@@ -35,8 +35,11 @@ export function ResultsHeader({
 }) {
   const crumbs: Crumb[] = [{ label: "Home" }];
   if (landing?.categories && category && !city) crumbs.push({ label: "Categories", landing: { kind: "categories" } });
-  if (city) crumbs.push(landing?.citySlug ? { label: city, landing: { kind: "city", slug: landing.citySlug } } : { label: city, to: { city } });
-  if (category) crumbs.push(landing ? { label: category.name, landing: { kind: "category", slug: category.slug } } : { label: category.name, to: { category: category.slug, ...(city ? { city } : {}) } });
+  if (city) {
+    const slug = landing?.citySlug || citySlug(city);
+    crumbs.push(slug ? { label: city, landing: { kind: "city", slug } } : { label: city });
+  }
+  if (category) crumbs.push({ label: category.name, landing: { kind: "category", slug: category.slug } });
   else if (q) crumbs.push({ label: `“${q}”` });
   if (total !== null) crumbs.push({ label: listingCountLabel(total) });
 
@@ -67,10 +70,6 @@ export function ResultsHeader({
                     </Link>
                   ) : c.landing?.kind === "category" ? (
                     <Link to="/category/$slug" params={{ slug: c.landing.slug }} className={cls}>
-                      {c.label}
-                    </Link>
-                  ) : c.to ? (
-                    <Link to="/search" search={c.to} className={cls}>
                       {c.label}
                     </Link>
                   ) : (

@@ -21,7 +21,7 @@ import {
 const TOP_CATEGORIES = [
   { slug: "restaurants", key: "cat.restaurants" },
   { slug: "hospitals", key: "cat.hospitals" },
-  { slug: "doctors", key: "cat.doctors" },
+  { slug: "clinic", key: "cat.clinic" },
   { slug: "grocery", key: "cat.grocery" },
   { slug: "hotels", key: "cat.hotels" },
 ];

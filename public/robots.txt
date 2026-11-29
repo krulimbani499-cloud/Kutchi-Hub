@@ -1,13 +1,7 @@
 User-agent: *
 Allow: /
-Disallow: /auth
-Disallow: /reset-password
-Disallow: /dashboard
 Disallow: /admin
-Disallow: /favorites
-Disallow: /business/*/edit
-Disallow: /business/*/claim
-Disallow: /business/new
-Disallow: /search?
+Disallow: /dashboard
+Disallow: /api
 
-Sitemap: https://kutchihub.com/sitemap.xml
+Sitemap: https://www.kutchihub.com/sitemap.xml

@@ -40,7 +40,7 @@ import { HorizontalCardRow } from "@/components/home/HorizontalCardRow";
 import { CityCoverageCard } from "@/components/home/CityCoverageCard";
 import { HelpSection } from "@/components/home/HelpSection";
 import { DiwaliHome } from "@/components/diwali/DiwaliHome";
-import { BASE_URL, ldScript, breadcrumbLd } from "@/lib/seo";
+import { BASE_URL, ldScript, breadcrumbLd, organizationLd, websiteLd } from "@/lib/seo";
 import { useT } from "@/lib/i18n";
 import { SHOW_TRAVEL_BOOKINGS } from "@/lib/features";
 
@@ -51,19 +51,28 @@ const homeQueryOptions = (city?: string, at?: { lat: number; lng: number } | nul
     queryFn: () => getHomeData({ data: { city, lat: at?.lat, lng: at?.lng } }),
   });
 
+const HOME_TITLE = "Kutchi Hub — Find Local Businesses, Reviews & Contacts";
+// 150-160 characters, naming the cities with the most businesses.
+const HOME_DESCRIPTION =
+  "Kutch Kadva Patidar Samaj business directory: trusted businesses in Ahmedabad, Himatnagar, Dahegam, Modasa & Kapadvanj. See reviews, call or WhatsApp.";
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Kutchi Hub — Find Local Businesses, Reviews & Contacts" },
-      { name: "description", content: "Kutchi Hub — Kutch Kadva Patidar Samaj's business directory. Find trusted businesses, reviews and contacts across India." },
-      { property: "og:title", content: "Kutchi Hub — Find Local Businesses, Reviews & Contacts" },
-      { property: "og:description", content: "Kutchi Hub — Kutch Kadva Patidar Samaj's business directory. Find trusted businesses, reviews and contacts across India." },
-      { property: "og:url", content: BASE_URL },
+      { title: HOME_TITLE },
+      { name: "description", content: HOME_DESCRIPTION },
+      { property: "og:title", content: HOME_TITLE },
+      { property: "og:description", content: HOME_DESCRIPTION },
+      { property: "og:url", content: `${BASE_URL}/` },
       { property: "og:image", content: `${BASE_URL}${ogImage}` },
+      { name: "twitter:title", content: HOME_TITLE },
+      { name: "twitter:description", content: HOME_DESCRIPTION },
       { name: "twitter:image", content: `${BASE_URL}${ogImage}` },
     ],
-    links: [{ rel: "canonical", href: BASE_URL }],
+    links: [{ rel: "canonical", href: `${BASE_URL}/` }],
     scripts: [
+      ldScript(organizationLd()),
+      ldScript(websiteLd()),
       ldScript(breadcrumbLd([{ name: "Home", url: "/" }])),
     ],
   }),
@@ -256,7 +265,7 @@ function HomePage() {
             {home ? (
               <HorizontalCardRow variant="tiles">
                 {home.categories.map((category) => (
-                  <CategoryTile key={category.id} category={category} />
+                  <CategoryTile key={category.id} category={category} city={city} />
                 ))}
                 <CategoriesViewAllTile />
               </HorizontalCardRow>

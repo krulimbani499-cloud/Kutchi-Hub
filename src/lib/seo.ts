@@ -1,8 +1,10 @@
 // Central SEO helpers for Kutchi Hub.
 // Keep this file the single source of truth for BASE_URL, canonical URLs,
 // and JSON-LD builders — used across route head() functions.
+import { INSTAGRAM_URL, PLAY_STORE_URL } from "./contact";
 
-export const BASE_URL = "https://kutchihub.com";
+// The canonical host is www: kutchihub.com (no www) redirects here at the Vercel domain level.
+export const BASE_URL = "https://www.kutchihub.com";
 export const SITE_NAME = "Kutchi Hub";
 
 export function canonical(path: string): string {
@@ -17,7 +19,9 @@ export function absoluteUrl(url: string | null | undefined): string | undefined 
 }
 
 export function ldScript(obj: unknown) {
-  return { type: "application/ld+json", children: JSON.stringify(obj) };
+  // The script body is written into the page as it is, and holds text typed by owners: "<" is escaped so that "</script>" in a
+  // description can never end the script. (A JSON reader turns the escape back into the same character.)
+  return { type: "application/ld+json", children: JSON.stringify(obj).replace(/</g, "\\u003c") };
 }
 
 // ---------- JSON-LD builders ----------
@@ -29,7 +33,8 @@ export function organizationLd() {
     name: SITE_NAME,
     url: BASE_URL,
     logo: `${BASE_URL}/favicon.png`,
-    sameAs: [] as string[],
+    // The profile address without the share-tracking part.
+    sameAs: [INSTAGRAM_URL.split("?")[0], PLAY_STORE_URL],
   };
 }
 

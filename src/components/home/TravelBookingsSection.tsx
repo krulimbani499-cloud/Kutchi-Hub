@@ -12,7 +12,7 @@ const ITEMS: Item[] = [
   { label: "Flight", emoji: "✈️", tag: "", to: "/travel/flight-booking" },
   { label: "Bus", emoji: "🚌", tag: "Affordable Rides", to: "/search", search: { category: "bus" } },
   { label: "Train", emoji: "🚆", tag: "", to: "/search", search: { category: "train" } },
-  { label: "Hotel", emoji: "🏨", tag: "Budget-friendly Stay", to: "/search", search: { category: "hotels" } },
+  { label: "Hotel", emoji: "🏨", tag: "Budget-friendly Stay", to: "/category/hotels" },
   { label: "Car Rentals", emoji: "🚗", tag: "Drive Easy Anywhere", to: "/search", search: { category: "car-rentals" } },
 ];
 

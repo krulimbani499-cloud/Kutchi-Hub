@@ -30,6 +30,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as BusinessSlugRouteImport } from './routes/business.$slug'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as CitySlugRouteImport } from './routes/city.$slug'
+import { Route as PhotoSplatRouteImport } from './routes/photo.$'
 import { Route as TravelFlightBookingRouteImport } from './routes/travel.flight-booking'
 import { Route as AuthenticatedBusinessNewRouteImport } from './routes/_authenticated/business.new'
 import { Route as ApiPushDispatchRouteImport } from './routes/api.push.dispatch'
@@ -141,6 +142,11 @@ const CitySlugRoute = CitySlugRouteImport.update({
   path: '/city/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PhotoSplatRoute = PhotoSplatRouteImport.update({
+  id: '/photo/$',
+  path: '/photo/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TravelFlightBookingRoute = TravelFlightBookingRouteImport.update({
   id: '/travel/flight-booking',
   path: '/travel/flight-booking',
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/business/$slug': typeof BusinessSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/city/$slug': typeof CitySlugRouteWithChildren
+  '/photo/$': typeof PhotoSplatRoute
   '/travel/flight-booking': typeof TravelFlightBookingRoute
   '/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
@@ -225,6 +232,7 @@ export interface FileRoutesByTo {
   '/business/$slug': typeof BusinessSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/city/$slug': typeof CitySlugRouteWithChildren
+  '/photo/$': typeof PhotoSplatRoute
   '/travel/flight-booking': typeof TravelFlightBookingRoute
   '/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
@@ -255,6 +263,7 @@ export interface FileRoutesById {
   '/business/$slug': typeof BusinessSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/city/$slug': typeof CitySlugRouteWithChildren
+  '/photo/$': typeof PhotoSplatRoute
   '/travel/flight-booking': typeof TravelFlightBookingRoute
   '/_authenticated/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
@@ -285,6 +294,7 @@ export interface FileRouteTypes {
     | '/business/$slug'
     | '/category/$slug'
     | '/city/$slug'
+    | '/photo/$'
     | '/travel/flight-booking'
     | '/business/new'
     | '/api/push/dispatch'
@@ -313,6 +323,7 @@ export interface FileRouteTypes {
     | '/business/$slug'
     | '/category/$slug'
     | '/city/$slug'
+    | '/photo/$'
     | '/travel/flight-booking'
     | '/business/new'
     | '/api/push/dispatch'
@@ -342,6 +353,7 @@ export interface FileRouteTypes {
     | '/business/$slug'
     | '/category/$slug'
     | '/city/$slug'
+    | '/photo/$'
     | '/travel/flight-booking'
     | '/_authenticated/business/new'
     | '/api/push/dispatch'
@@ -368,6 +380,7 @@ export interface RootRouteChildren {
   BusinessSlugRoute: typeof BusinessSlugRoute
   CategorySlugRoute: typeof CategorySlugRoute
   CitySlugRoute: typeof CitySlugRouteWithChildren
+  PhotoSplatRoute: typeof PhotoSplatRoute
   TravelFlightBookingRoute: typeof TravelFlightBookingRoute
   ApiPushDispatchRoute: typeof ApiPushDispatchRoute
 }
@@ -521,6 +534,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CitySlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/photo/$': {
+      id: '/photo/$'
+      path: '/photo/$'
+      fullPath: '/photo/$'
+      preLoaderRoute: typeof PhotoSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/travel/flight-booking': {
       id: '/travel/flight-booking'
       path: '/travel/flight-booking'
@@ -619,6 +639,7 @@ const rootRouteChildren: RootRouteChildren = {
   BusinessSlugRoute: BusinessSlugRoute,
   CategorySlugRoute: CategorySlugRoute,
   CitySlugRoute: CitySlugRouteWithChildren,
+  PhotoSplatRoute: PhotoSplatRoute,
   TravelFlightBookingRoute: TravelFlightBookingRoute,
   ApiPushDispatchRoute: ApiPushDispatchRoute,
 }

@@ -20,7 +20,7 @@ import { applyReferralCode } from "@/lib/referrals.functions";
 import appCss from "../styles.css?url";
 import logoIcon from "@/assets/kutchi-hub-logo.png";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { BASE_URL, SITE_NAME, ldScript, organizationLd, websiteLd } from "@/lib/seo";
+import { SITE_NAME } from "@/lib/seo";
 import { ComingSoonGate } from "@/components/ComingSoonGate";
 import { NativeBackButton } from "@/components/NativeBackButton";
 import { FloatingWhatsApp } from "@/components/FloatingWhatsApp";
@@ -106,7 +106,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "Kutchi Hub — Kutchi Patel Samaj Business Directory" },
       { property: "og:description", content: "Kutchi Hub — Kutchi Patel Samaj's business directory. Find trusted local businesses in Dahegam, Naroda, Kapadvanj and across India." },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: BASE_URL },
+      // No og:url here: every page that has a canonical address sets its own (a shared one would point other pages at the home page).
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@kutchihub" },
       { name: "theme-color", content: "#ff6a00" },
@@ -133,8 +133,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", href: "/favicon.png" },
     ],
     scripts: [
-      ldScript(organizationLd()),
-      ldScript(websiteLd()),
       // Inside the iOS app: mark <html> before the page paints, so payment-related parts marked data-ios-hide never flash.
       // Inside either app (data-native): the app-like touch rules in styles.css (no text selection on buttons, no edge bounce).
       // iOS app also gets its viewport-fit=cover tag here (same as markIosDocument), so nothing jumps after the first paint.

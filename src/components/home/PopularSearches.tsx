@@ -123,8 +123,8 @@ export function PopularSearches({ categories }: { categories: Category[] }) {
           {items.map((cat) => (
             <Link
               key={cat.id}
-              to="/search"
-              search={{ category: cat.slug }}
+              to="/category/$slug"
+              params={{ slug: cat.slug }}
               className="group relative shrink-0 snap-start overflow-hidden rounded-2xl bg-background shadow-sm ring-1 ring-border transition-transform hover:-translate-y-0.5"
               style={{ width: "240px" }}
             >

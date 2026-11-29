@@ -5,6 +5,7 @@ import type { Tables } from "@/integrations/supabase/types";
 import { useT } from "@/lib/i18n";
 import { SafeImage } from "./SafeImage";
 import { markResizeBroken, resizedPublicUrl } from "./BusinessPhotoImage";
+import { CategoryPageLink } from "./CategoryPageLink";
 
 // Colorful emoji icons in JustDial style — mapped by icon key or category slug/name.
 const emojiMap: Record<string, string> = {
@@ -128,6 +129,8 @@ type GridCategory = Tables<"categories"> & { businessCount?: number };
 interface CategoryGridProps {
   categories: GridCategory[];
   size?: "sm" | "md";
+  /** The chosen city, when the counts are that city's: tiles then open the city's own page of the category. */
+  city?: string | null;
 }
 
 /** The uploaded icon, or the emoji when there is no icon or the image fails to load. */
@@ -157,7 +160,7 @@ function CategoryTileIcon({ category, imgClassName = "h-10 w-10" }: { category: 
   return <span aria-hidden>{pickEmoji(category.icon, category.slug, category.name)}</span>;
 }
 
-export function CategoryGrid({ categories, size = "md" }: CategoryGridProps) {
+export function CategoryGrid({ categories, size = "md", city }: CategoryGridProps) {
   const t = useT();
   const hasCounts = categories.some((c) => c.businessCount !== undefined);
   const sizeClasses =
@@ -169,10 +172,11 @@ export function CategoryGrid({ categories, size = "md" }: CategoryGridProps) {
     <div className={`grid gap-3 ${sizeClasses}`}>
       {categories.map((category) => {
         return (
-          <Link
+          <CategoryPageLink
             key={category.id}
-            to="/search"
-            search={{ category: category.slug }}
+            slug={category.slug}
+            // With a city chosen, a number on the tile means the city has businesses of this category.
+            city={category.businessCount ? city : null}
             className="group flex min-w-0 flex-col items-center gap-2 rounded-2xl border border-border bg-card p-3 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:p-4"
           >
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-50 to-orange-100/60 text-3xl leading-none">
@@ -193,7 +197,7 @@ export function CategoryGrid({ categories, size = "md" }: CategoryGridProps) {
               // Tiles without a number (city fill-ins) keep the line's height so the grid stays even.
               hasCounts && <span aria-hidden className="-mt-1 text-[11px] leading-tight">&nbsp;</span>
             )}
-          </Link>
+          </CategoryPageLink>
         );
       })}
     </div>
@@ -204,14 +208,14 @@ export function CategoryGrid({ categories, size = "md" }: CategoryGridProps) {
  * One small tile for the home "Popular Categories" row: icon + name (and the number of businesses). Smaller than a business card.
  * On a phone the count is just the number (the tile is about 66px wide); from md up it reads "12 businesses".
  */
-export function CategoryTile({ category }: { category: GridCategory }) {
+export function CategoryTile({ category, city }: { category: GridCategory; city?: string | null }) {
   const t = useT();
   const n = category.businessCount;
   const label = n !== undefined ? `${n} ${n === 1 ? t("home.business1") : t("home.businessN")}` : null;
   return (
-    <Link
-      to="/search"
-      search={{ category: category.slug }}
+    <CategoryPageLink
+      slug={category.slug}
+      city={n ? city : null}
       title={label ? `${category.name} - ${label}` : category.name}
       className="group flex w-full min-w-0 flex-col items-center gap-1 rounded-xl p-0.5 text-center transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
     >
@@ -228,7 +232,7 @@ export function CategoryTile({ category }: { category: GridCategory }) {
           <span className="hidden md:inline">{label}</span>
         </span>
       )}
-    </Link>
+    </CategoryPageLink>
   );
 }
 

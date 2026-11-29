@@ -11,6 +11,8 @@ export function SafeImage({
   alt = "",
   loading,
   fetchPriority,
+  width,
+  height,
   onFail,
   onLoad,
 }: {
@@ -19,6 +21,9 @@ export function SafeImage({
   alt?: string;
   loading?: "lazy" | "eager";
   fetchPriority?: "high" | "low" | "auto";
+  /** The width / height attributes (the shown size still comes from the CSS classes). */
+  width?: number;
+  height?: number;
   onFail: () => void;
   onLoad?: (img: HTMLImageElement) => void;
 }) {
@@ -37,6 +42,8 @@ export function SafeImage({
       alt={alt}
       loading={loading}
       fetchPriority={fetchPriority}
+      width={width}
+      height={height}
       className={className}
       onError={onFail}
       onLoad={(e) => onLoad?.(e.currentTarget)}
