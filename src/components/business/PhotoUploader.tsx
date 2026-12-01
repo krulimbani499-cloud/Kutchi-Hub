@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { EDIT_LOCKED_MESSAGE, friendlyEditError, isEditLockedError } from "@/lib/edit-lock";
 import { usePlanLimits } from "@/hooks/usePlanLimits";
 import { prepareUploadPhoto } from "@/lib/photo-upload";
+import { UNREADABLE_PHOTO_MESSAGE, takePickedFiles, type PickedFiles } from "@/lib/picked-files";
 
 interface PhotoUploaderProps {
   businessId: string;
@@ -57,22 +58,31 @@ export function PhotoUploader({ businessId, featuredImage, initialPhotos, onFeat
   const MAX_PHOTOS = planLimits.photos == null ? 10 : planLimits.photos < 0 ? Infinity : planLimits.photos;
   const maxLabel = MAX_PHOTOS === Infinity ? "unlimited" : String(MAX_PHOTOS);
 
-  const handleFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    setError("");
+  const pickPhotos = async (input: HTMLInputElement) => {
+    // First of all the copy into memory: Android lets a picked file be read only for a moment.
+    const reading = takePickedFiles(input, Math.max(0, MAX_PHOTOS - photos.length));
+    setUploading(true);
+    try {
+      await uploadPhotos(await reading);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const uploadPhotos = async ({ files, unreadable, picked: pickedCount }: PickedFiles) => {
+    if (pickedCount === 0) return;
+    setError(unreadable ? UNREADABLE_PHOTO_MESSAGE : "");
     if (photos.length >= MAX_PHOTOS) {
       setError(`Photo limit reached (max ${maxLabel}). Delete some photos first.`);
       return;
     }
     const remaining = MAX_PHOTOS - photos.length;
-    const toUpload = Array.from(files).slice(0, remaining);
-    if (files.length > remaining) {
+    if (pickedCount > remaining) {
       setError(`Only ${remaining} more photo${remaining === 1 ? "" : "s"} allowed. Uploading first ${remaining}.`);
     }
-    setUploading(true);
     try {
       let displayOrder = photos.length;
-      for (const picked of toUpload) {
+      for (const picked of files) {
         // Checks the picture and converts an iPhone HEIC to JPEG; a file that cannot be used is skipped with the reason.
         let file: File;
         try {
@@ -99,8 +109,6 @@ export function PhotoUploader({ businessId, featuredImage, initialPhotos, onFeat
     } catch (e) {
       setError(friendlyEditError(e, e instanceof Error ? e.message : "Upload failed"));
       if (isEditLockedError(e)) toast.error(EDIT_LOCKED_MESSAGE);
-    } finally {
-      setUploading(false);
     }
   };
 
@@ -173,11 +181,7 @@ export function PhotoUploader({ businessId, featuredImage, initialPhotos, onFeat
             multiple
             accept="image/*"
             className="hidden"
-            onChange={(e) => {
-              void handleFiles(e.target.files);
-              // The iPhone camera names every shot "image.jpg": clear the field so the next one is always noticed.
-              e.target.value = "";
-            }}
+            onChange={(e) => void pickPhotos(e.currentTarget)}
             disabled={uploading || photos.length >= MAX_PHOTOS}
           />
         </label>

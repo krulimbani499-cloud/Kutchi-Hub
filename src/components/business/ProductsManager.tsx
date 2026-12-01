@@ -25,6 +25,7 @@ import { PlanUpgradeCard } from "./PlanUpgradeCard";
 import { HiddenFromProfileNote } from "./HiddenFromProfileNote";
 import { useSectionToggles } from "@/hooks/useSectionToggles";
 import { prepareUploadPhoto } from "@/lib/photo-upload";
+import { UNREADABLE_PHOTO_MESSAGE, takePickedFiles } from "@/lib/picked-files";
 // Loaded the first time a product picture is opened.
 const PhotoLightbox = lazy(() => import("./PhotoLightbox").then((m) => ({ default: m.PhotoLightbox })));
 
@@ -112,15 +113,16 @@ export function ProductsManager({ businessId, visibleOnProfile }: Props) {
     if (typeof window !== "undefined") window.scrollTo({ top: window.scrollY + 200, behavior: "smooth" });
   };
 
-  const handlePickImages = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
+  const handlePickImages = async (input: HTMLInputElement) => {
+    // First of all the copy into memory: Android lets a picked file be read only for a moment.
+    const reading = takePickedFiles(input, 8 - images.length);
     setError("");
     setUploading(true);
     try {
-      const remaining = 8 - images.length;
-      const picked = Array.from(files).slice(0, remaining);
+      const { files, unreadable } = await reading;
+      if (unreadable) setError(UNREADABLE_PHOTO_MESSAGE);
       const uploaded: string[] = [];
-      for (const f of picked) {
+      for (const f of files) {
         // One file that cannot be used does not lose the others.
         try {
           uploaded.push(await uploadProductImage(businessId, f));
@@ -327,10 +329,8 @@ export function ProductsManager({ businessId, visibleOnProfile }: Props) {
                   accept="image/*"
                   multiple
                   className="hidden"
-                  onChange={(e) => {
-                    void handlePickImages(e.target.files);
-                    e.target.value = "";
-                  }}
+                  disabled={uploading}
+                  onChange={(e) => void handlePickImages(e.currentTarget)}
                 />
               </label>
             )}

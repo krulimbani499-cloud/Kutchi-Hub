@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { sectionTogglesKey } from "@/hooks/useSectionToggles";
 import { prepareUploadPhoto } from "@/lib/photo-upload";
+import { UNREADABLE_PHOTO_MESSAGE, takePickedFiles } from "@/lib/picked-files";
 import { Button } from "@/components/ui/button";
 import { Loader2, Plus, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -221,6 +222,17 @@ export function BusinessForm({ categories, initial, photos = NO_PHOTOS, catalogA
     }
   };
 
+  const pickPhoto = async (input: HTMLInputElement) => {
+    // First of all the copy into memory: Android lets a picked file be read only for a moment.
+    const reading = takePickedFiles(input, 1);
+    setPreparingPhoto(true);
+    const { files, unreadable } = await reading;
+    setPreparingPhoto(false);
+    if (unreadable) setFormMessage(UNREADABLE_PHOTO_MESSAGE);
+    else if (files[0]) await handlePickFile(files[0]);
+  };
+
+  /** A copy already in memory (or null: remove the picked photo). */
   const handlePickFile = async (picked: File | null) => {
     if (!picked) {
       setPendingFile(null);
@@ -461,7 +473,8 @@ export function BusinessForm({ categories, initial, photos = NO_PHOTOS, catalogA
                 type="file"
                 accept="image/*"
                 className="hidden"
-                onChange={(e) => handlePickFile(e.target.files?.[0] ?? null)}
+                disabled={preparingPhoto}
+                onChange={(e) => void pickPhoto(e.currentTarget)}
               />
             </label>
             {pendingPreview && (

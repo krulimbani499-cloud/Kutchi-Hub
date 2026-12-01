@@ -57,6 +57,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
+import { UNREADABLE_PHOTO_MESSAGE, takePickedFiles } from "@/lib/picked-files";
 import { slugify, slugifyInput } from "@/lib/slug";
 import { PUBLISH_GAP_LABEL, type PublishGap } from "@/lib/listing-completeness";
 import { telHref, whatsappHref } from "@/lib/phone";
@@ -405,6 +406,14 @@ function AdminPage() {
   );
 }
 
+/** A picked picture, copied into memory before anything else (Android lets it be read only for a moment). */
+function withPickedPicture(input: HTMLInputElement, use: (file: File) => void, fail: (message: string) => void) {
+  void takePickedFiles(input, 1).then(({ files, unreadable }) => {
+    if (unreadable) fail(UNREADABLE_PHOTO_MESSAGE);
+    else if (files[0]) use(files[0]);
+  });
+}
+
 function CategoriesAdmin() {
   const { data: categories, refetch } = useSuspenseQuery(categoriesAdminQueryOptions);
   // Who added which category (names / e-mails: admins only). Empty for the original categories.
@@ -599,11 +608,7 @@ function CategoriesAdmin() {
                             type="file"
                             accept="image/png,image/jpeg,image/svg+xml,image/webp"
                             disabled={uploadingIcon}
-                            onChange={(e) => {
-                              const f = e.target.files?.[0];
-                              if (f) handleIconFile(f, c.id);
-                              e.target.value = "";
-                            }}
+                            onChange={(e) => withPickedPicture(e.currentTarget, (f) => handleIconFile(f, c.id), toast.error)}
                           />
                           {uploadingIcon && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
                           {form.icon_url && !uploadingIcon ? (
@@ -666,11 +671,7 @@ function CategoriesAdmin() {
                             <Input
                               type="file"
                               accept="image/png,image/jpeg,image/webp"
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f) handlePopularImageFile(f);
-                                e.target.value = "";
-                              }}
+                              onChange={(e) => withPickedPicture(e.currentTarget, handlePopularImageFile, toast.error)}
                             />
                             <Input
                               placeholder="…or paste an image URL"
@@ -1041,10 +1042,7 @@ function BannersAdmin() {
                     accept="image/jpeg,image/png,image/webp"
                     className="hidden"
                     disabled={uploading}
-                    onChange={(e) => {
-                      void handleImageUpload(e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
+                    onChange={(e) => withPickedPicture(e.currentTarget, (f) => void handleImageUpload(f), setUploadError)}
                   />
                 </label>
                 <span className="text-xs text-muted-foreground">
@@ -1075,10 +1073,7 @@ function BannersAdmin() {
                     accept="image/jpeg,image/png,image/webp"
                     className="hidden"
                     disabled={uploadingMobile}
-                    onChange={(e) => {
-                      void handleImageUpload(e.target.files?.[0], "mobile");
-                      e.target.value = "";
-                    }}
+                    onChange={(e) => withPickedPicture(e.currentTarget, (f) => void handleImageUpload(f, "mobile"), setMobileUploadError)}
                   />
                 </label>
                 <span className="text-xs text-muted-foreground">

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { FileText, Loader2, Trash2, Upload } from "lucide-react";
 import { BUSINESS_PHOTOS_BUCKET, SIGNED_BUSINESS_PHOTO_TTL_SECONDS, getBusinessPhotoStorageKey } from "@/lib/business-photos";
 import { toast } from "sonner";
+import { UNREADABLE_FILE_MESSAGE, takePickedFiles } from "@/lib/picked-files";
 import {
   CATALOG_PLAN_MESSAGE,
   EDIT_LOCKED_MESSAGE,
@@ -31,6 +32,18 @@ export function CatalogUploader({ businessId, initialUrl, initialName }: Catalog
     setCatalogName(initialName);
   }, [initialUrl, initialName]);
 
+  const pickCatalog = async (input: HTMLInputElement) => {
+    // First of all the copy into memory: Android lets a picked file be read only for a moment.
+    const reading = takePickedFiles(input, 1);
+    setError("");
+    setUploading(true);
+    const { files, unreadable } = await reading;
+    setUploading(false);
+    if (unreadable) setError(UNREADABLE_FILE_MESSAGE);
+    else await handleFile(files[0] ?? null);
+  };
+
+  /** A copy already in memory. */
   const handleFile = async (file: File | null) => {
     if (!file) return;
     setError("");
@@ -127,7 +140,7 @@ export function CatalogUploader({ businessId, initialUrl, initialName }: Catalog
             accept="application/pdf,.pdf"
             className="hidden"
             disabled={uploading}
-            onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => void pickCatalog(e.currentTarget)}
           />
         </label>
         <p className="text-xs text-muted-foreground">PDF only, up to 20MB.</p>
