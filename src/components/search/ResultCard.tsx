@@ -8,6 +8,7 @@ import { SHOW_SAVED } from "@/lib/features";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getBusinessPhotoStorageKey } from "@/lib/business-photos";
 import { hasAnyHours, isOpenNow } from "@/lib/business-hours";
+import { isDiscountActive } from "@/lib/india-date";
 import { plainPreview } from "@/lib/rich-text";
 import { telHref, whatsappHref } from "@/lib/phone";
 import { formatDistance } from "@/lib/search-filters";
@@ -99,10 +100,7 @@ export function ResultCard({
   const swiped = useRef(false);
 
   const tier = business.plan_tier_order ?? 0;
-  const discountActive =
-    typeof business.app_discount_percent === "number" &&
-    business.app_discount_percent > 0 &&
-    (!business.app_discount_valid_until || new Date(business.app_discount_valid_until) >= new Date(new Date().toDateString()));
+  const discountActive = isDiscountActive(business.app_discount_percent, business.app_discount_valid_until);
   const wa = business.phone ? whatsappHref(business.phone, `Hi, I found ${business.name} on Kutchi Hub. `) : null;
   const place = [business.categories?.name, business.city].filter(Boolean).join(" · ");
   const distance = business.distanceKm != null ? formatDistance(business.distanceKm) : "";

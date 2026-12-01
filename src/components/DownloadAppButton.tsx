@@ -1,7 +1,9 @@
-import { PLAY_STORE_URL } from "@/lib/contact";
+import { APP_STORE_URL, PLAY_STORE_URL } from "@/lib/contact";
 import { useDownloadAppMode } from "@/hooks/useDownloadApp";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+// Apple's own artwork (black, US English), unchanged: https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg
+import appStoreBadge from "@/assets/app-store-badge.svg";
 
 /** The Google Play mark: four coloured facets of the play triangle. */
 function PlayMark({ className }: { className?: string }) {
@@ -16,24 +18,29 @@ function PlayMark({ className }: { className?: string }) {
 }
 
 /**
- * The ONE "Download App" button (Google Play badge style) to the Android app. Shown on the website in Android and desktop browsers;
- * drawn nowhere on an iPhone / iPad and inside our own apps (see useDownloadApp). The address is PLAY_STORE_URL in lib/contact.ts.
- * Desktop opens a new tab; on Android the link is followed in the same tab, which hands it to the Play Store app.
+ * The two "Download App" buttons: Google Play and Apple's official "Download on the App Store" badge, side by side wherever the
+ * apps are offered. An iPhone / iPad browser gets the App Store first, everything else Google Play first; on a computer they open a
+ * new tab, on a phone the link is followed in the same tab, which hands it to the store app. Nothing is drawn inside our own apps
+ * (see useDownloadApp). The addresses are in lib/contact.ts.
  */
 export function DownloadAppButton({ className }: { className?: string }) {
   const mode = useDownloadAppMode();
   const t = useT();
   if (mode === "hide") return null;
   const label = t("home.downloadApp");
-  return (
+  const newTab = mode === "show" ? { target: "_blank", rel: "noopener noreferrer" } : {};
+  const focus = "rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6a00] focus-visible:ring-offset-2";
+  const play = (
     <a
+      key="play"
       href={PLAY_STORE_URL}
-      {...(mode === "show" ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      {...newTab}
       data-download-app
+      data-store="play"
       aria-label={`${label} - Google Play`}
       className={cn(
-        "inline-flex h-11 items-center gap-2.5 rounded-lg border border-white/20 bg-black px-3.5 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6a00] focus-visible:ring-offset-2",
-        className,
+        "inline-flex h-11 shrink-0 items-center gap-2.5 border border-white/20 bg-black px-3.5 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md",
+        focus,
       )}
     >
       <PlayMark className="h-6 w-auto shrink-0" />
@@ -43,4 +50,11 @@ export function DownloadAppButton({ className }: { className?: string }) {
       </span>
     </a>
   );
+  // Apple's rules for the badge: not altered or animated, at least 40px high, clear space around it (the gap).
+  const apple = (
+    <a key="apple" href={APP_STORE_URL} {...newTab} data-download-app data-store="apple" className={cn("inline-flex shrink-0", focus)}>
+      <img src={appStoreBadge} alt="Download on the App Store" width={132} height={44} className="h-11 w-auto" />
+    </a>
+  );
+  return <div className={cn("flex max-w-full flex-wrap items-center gap-3", className)}>{mode === "ios" ? [apple, play] : [play, apple]}</div>;
 }

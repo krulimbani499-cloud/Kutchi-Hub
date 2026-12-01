@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Tag, Copy, Check, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useServerFn } from "@tanstack/react-start";
@@ -6,6 +6,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { claimDiscount } from "@/lib/businesses.functions";
 import { useAuth } from "@/lib/auth";
 import type { Tables } from "@/integrations/supabase/types";
+import { formatIndiaDate, isDiscountActive } from "@/lib/india-date";
 
 interface Props {
   business: Pick<
@@ -24,12 +25,7 @@ export function AppDiscountCard({ business }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const active = useMemo(() => {
-    const pct = business.app_discount_percent;
-    if (typeof pct !== "number" || pct <= 0) return false;
-    if (!business.app_discount_valid_until) return true;
-    return new Date(business.app_discount_valid_until) >= new Date(new Date().toDateString());
-  }, [business.app_discount_percent, business.app_discount_valid_until]);
+  const active = isDiscountActive(business.app_discount_percent, business.app_discount_valid_until);
 
   if (!active) return null;
 
@@ -83,7 +79,7 @@ export function AppDiscountCard({ business }: Props) {
           <p className="mt-0.5 text-xs text-muted-foreground">
             Show this coupon at {business.name} to claim your discount.
             {business.app_discount_valid_until
-              ? ` Valid until ${new Date(business.app_discount_valid_until).toLocaleDateString()}.`
+              ? ` Valid until ${formatIndiaDate(business.app_discount_valid_until)}.`
               : ""}
           </p>
 

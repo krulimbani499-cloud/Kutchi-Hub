@@ -8,6 +8,7 @@ import { FavoriteButton } from "./FavoriteButton";
 import { ShareMenu } from "./ShareMenu";
 import { SHOW_SAVED } from "@/lib/features";
 import { isOpenNow, hasAnyHours } from "@/lib/business-hours";
+import { isDiscountActive } from "@/lib/india-date";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useDiwali } from "@/hooks/useDiwali";
@@ -52,11 +53,7 @@ export function BusinessCard({ business, delayMs, priority = false, areaName = n
   useEffect(() => setMounted(true), []);
   const openState = mounted ? isOpenNow(business.hours) : null;
   const isOpen = openState === true;
-  const discountActive =
-    typeof business.app_discount_percent === "number" &&
-    business.app_discount_percent > 0 &&
-    (!business.app_discount_valid_until ||
-      new Date(business.app_discount_valid_until) >= new Date(new Date().toDateString()));
+  const discountActive = isDiscountActive(business.app_discount_percent, business.app_discount_valid_until);
   const cleanPhone = business.phone?.replace(/[^\d+]/g, "") ?? "";
   const waHref = cleanPhone
     ? `https://wa.me/${cleanPhone.replace(/^\+/, "")}?text=${encodeURIComponent(

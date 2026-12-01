@@ -36,10 +36,10 @@ export const EDGE = {
   page: { sMaxAge: 60, swr: 60 },
   /** Pages built from the plans table (pricing): rarely changed. */
   slow: { sMaxAge: 120, swr: 120 },
-  /** Pages that hardly ever change (about, privacy). */
-  static: { sMaxAge: 3600, swr: 86400 },
+  /** Pages that hardly ever change (about, privacy). Kept short all the same: no page may stay old for more than a few minutes. */
+  static: { sMaxAge: 120, swr: 120 },
   /** The sitemap: only crawlers read it. */
-  sitemap: { sMaxAge: 3600, swr: 86400 },
+  sitemap: { sMaxAge: 300, swr: 300 },
 } as const;
 export type EdgeProfile = keyof typeof EDGE;
 
@@ -54,6 +54,8 @@ export const WORST_CASE_SECONDS = Math.max(
   MEMORY_TTL_S.counts + EDGE.page.sMaxAge + EDGE.page.swr, //               All Categories (HTML)
   MEMORY_TTL_S.home + MEMORY_TTL_S.counts, //                               home lists (the lists are cached on top of the counts)
   MEMORY_TTL_S.search * 2, //                                               search page = list + page
+  EDGE.slow.sMaxAge + EDGE.slow.swr, //                                     pricing
+  EDGE.static.sMaxAge + EDGE.static.swr, //                                 about, privacy
 );
 
 export function cacheControl(profile: EdgeProfile): string {

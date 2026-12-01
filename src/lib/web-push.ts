@@ -34,7 +34,8 @@ export function firebaseWebConfig(): FirebaseWebConfig | null {
 /** Can THIS browser take part? Not inside our Android app (no push set-up there) and not on an iPhone / iPad browser; the iOS app has its own way (native-push.ts). */
 export function browserCanPush(): boolean {
   if (typeof window === "undefined" || typeof navigator === "undefined") return false;
-  if (downloadAppMode() === "hide") return false;
+  const mode = downloadAppMode();
+  if (mode === "hide" || mode === "ios") return false;
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 

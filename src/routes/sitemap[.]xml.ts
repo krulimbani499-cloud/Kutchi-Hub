@@ -69,7 +69,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         return new Response(body, {
           headers: {
             "Content-Type": "application/xml",
-            // The CDN keeps it for an hour (and serves the old copy while it refreshes): only crawlers read this file.
+            // The CDN keeps it for a few minutes (and serves the old copy while it refreshes): only crawlers read this file.
             "Cache-Control": complete ? cacheControl("sitemap") : "public, max-age=0, s-maxage=60",
           },
         });

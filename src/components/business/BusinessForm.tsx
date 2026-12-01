@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { sectionTogglesKey } from "@/hooks/useSectionToggles";
+import { prepareUploadPhoto } from "@/lib/photo-upload";
 import { Button } from "@/components/ui/button";
 import { Loader2, Plus, Upload, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -79,7 +80,9 @@ interface BusinessFormProps {
   planFeatures?: { services: boolean; products: boolean };
 }
 
-export function BusinessForm({ categories, initial, photos = [], catalogAllowed = true, planFeatures = { services: true, products: true } }: BusinessFormProps) {
+const NO_PHOTOS: Tables<"business_photos">[] = [];
+
+export function BusinessForm({ categories, initial, photos = NO_PHOTOS, catalogAllowed = true, planFeatures = { services: true, products: true } }: BusinessFormProps) {
   const navigate = useNavigate();
   const createFn = useServerFn(createBusiness);
   const updateFn = useServerFn(updateBusiness);
@@ -97,6 +100,7 @@ export function BusinessForm({ categories, initial, photos = [], catalogAllowed 
   const [addCategoryOpen, setAddCategoryOpen] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [pendingPreview, setPendingPreview] = useState<string | null>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
 
   const [form, setForm] = useState({
     name: initial?.name ?? "",
@@ -217,23 +221,24 @@ export function BusinessForm({ categories, initial, photos = [], catalogAllowed 
     }
   };
 
-  const handlePickFile = (file: File | null) => {
-    if (!file) {
+  const handlePickFile = async (picked: File | null) => {
+    if (!picked) {
       setPendingFile(null);
       setPendingPreview(null);
       return;
     }
-    if (!file.type.startsWith("image/")) {
-      setFormMessage("Please select an image file.");
-      return;
+    // Checks the picture and converts an iPhone HEIC to JPEG (which every browser can also preview).
+    setPreparingPhoto(true);
+    try {
+      const file = await prepareUploadPhoto(picked);
+      setPendingFile(file);
+      setPendingPreview(URL.createObjectURL(file));
+      setFormMessage("");
+    } catch (e) {
+      setFormMessage(e instanceof Error ? e.message : "Please select an image file.");
+    } finally {
+      setPreparingPhoto(false);
     }
-    if (file.size > 10 * 1024 * 1024) {
-      setFormMessage("Image must be smaller than 10MB.");
-      return;
-    }
-    setPendingFile(file);
-    setPendingPreview(URL.createObjectURL(file));
-    setFormMessage("");
   };
 
   return (
@@ -574,7 +579,7 @@ export function BusinessForm({ categories, initial, photos = [], catalogAllowed 
         </div>
       )}
 
-      <Button type="submit" disabled={submitting} className="bg-primary text-primary-foreground">
+      <Button type="submit" disabled={submitting || preparingPhoto} className="bg-primary text-primary-foreground">
         {submitting ? (initial ? "Updating..." : "Creating...") : initial ? "Update Business" : "Create Business"}
       </Button>
     </form>

@@ -7,20 +7,28 @@ import { SHOW_PUBLIC_PRICING } from "./features";
 import { loadPlanFeatures, type PlanDb } from "./plan-features.server";
 import { sectionPlanMessage } from "./plan-features";
 
+async function readServices(supabase: ReturnType<typeof createServerSupabaseClient>, businessId: string) {
+  const { data: rows, error } = await supabase
+    .from("business_services")
+    .select("*")
+    .eq("business_id", businessId)
+    .eq("active", true)
+    .order("display_order", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return rows ?? [];
+}
+
+/** The public list: read with the public key, so only a published business has one. */
 export const listBusinessServices = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ businessId: z.string().uuid() }).parse(input))
-  .handler(async ({ data }) => {
-    const supabase = createServerSupabaseClient();
-    const { data: rows, error } = await supabase
-      .from("business_services")
-      .select("*")
-      .eq("business_id", data.businessId)
-      .eq("active", true)
-      .order("display_order", { ascending: true })
-      .order("created_at", { ascending: true });
-    if (error) throw new Error(error.message);
-    return rows ?? [];
-  });
+  .handler(async ({ data }) => readServices(createServerSupabaseClient(), data.businessId));
+
+/** The list for the editing screens: read with the signed-in person's own access (also before the business is published). */
+export const listManagedServices = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ businessId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => readServices(context.supabase, data.businessId));
 
 const serviceSchema = z.object({
   id: z.string().uuid().optional(),

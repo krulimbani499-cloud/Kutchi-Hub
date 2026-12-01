@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listBusinessServices, upsertBusinessService, deleteBusinessService } from "@/lib/services.functions";
+import { listBusinessServices, listManagedServices, upsertBusinessService, deleteBusinessService } from "@/lib/services.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,8 +35,9 @@ export function ServicesManager({ businessId, visibleOnProfile }: Props) {
   const toggles = useSectionToggles(businessId);
   const hiddenFromProfile = (visibleOnProfile ?? toggles?.show_services) === false;
   const { data: services = [], refetch } = useQuery({
-    queryKey: ["services", businessId],
-    queryFn: () => listBusinessServices({ data: { businessId } }),
+    // The owner's own list (read with their sign-in), so a business that is not published yet shows its saved services.
+    queryKey: ["services", businessId, "manage"],
+    queryFn: () => listManagedServices({ data: { businessId } }),
   });
   const upsert = useServerFn(upsertBusinessService);
   const del = useServerFn(deleteBusinessService);

@@ -6,20 +6,31 @@ import { EDIT_LOCKED_MESSAGE, friendlyEditError } from "./edit-lock";
 import { httpsLink } from "./url";
 import { assertPlanAllowsSection, type PlanDb } from "./plan-features.server";
 
+async function readProducts(supabase: ReturnType<typeof createServerSupabaseClient>, businessId: string) {
+  const { data: rows, error } = await supabase
+    .from("business_products")
+    .select("*")
+    .eq("business_id", businessId)
+    .eq("active", true)
+    .order("display_order", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return rows ?? [];
+}
+
+/** The public list: read with the public key, so only a published business has one. */
 export const listBusinessProducts = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ businessId: z.string().uuid() }).parse(input))
-  .handler(async ({ data }) => {
-    const supabase = createServerSupabaseClient();
-    const { data: rows, error } = await supabase
-      .from("business_products")
-      .select("*")
-      .eq("business_id", data.businessId)
-      .eq("active", true)
-      .order("display_order", { ascending: true })
-      .order("created_at", { ascending: true });
-    if (error) throw new Error(error.message);
-    return rows ?? [];
-  });
+  .handler(async ({ data }) => readProducts(createServerSupabaseClient(), data.businessId));
+
+/**
+ * The list for the editing screens: read with the signed-in person's own access (row-level security: the owner and admins also
+ * see the products of a business that is not published yet).
+ */
+export const listManagedProducts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ businessId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => readProducts(context.supabase, data.businessId));
 
 const productSchema = z.object({
   id: z.string().uuid().optional(),

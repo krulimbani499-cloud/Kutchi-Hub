@@ -118,7 +118,7 @@ function HomePage() {
             <h1 className="text-xl font-extrabold text-foreground sm:text-2xl">
               <span className="animate-text-shine font-extrabold">{t("home.searchTagline")}</span>
             </h1>
-            {/* The one Download App button (Play Store). Draws nothing in our apps and on iPhone / iPad. */}
+            {/* Both store buttons (the phone's own store first); nothing inside our apps. */}
             <DownloadAppButton className="shrink-0" />
           </div>
 

@@ -4,6 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   listBusinessProducts,
+  listManagedProducts,
   upsertBusinessProduct,
   deleteBusinessProduct,
 } from "@/lib/products.functions";
@@ -23,6 +24,7 @@ import { usePlanLimits } from "@/hooks/usePlanLimits";
 import { PlanUpgradeCard } from "./PlanUpgradeCard";
 import { HiddenFromProfileNote } from "./HiddenFromProfileNote";
 import { useSectionToggles } from "@/hooks/useSectionToggles";
+import { prepareUploadPhoto } from "@/lib/photo-upload";
 // Loaded the first time a product picture is opened.
 const PhotoLightbox = lazy(() => import("./PhotoLightbox").then((m) => ({ default: m.PhotoLightbox })));
 
@@ -34,7 +36,8 @@ interface Props {
 
 type Product = Awaited<ReturnType<typeof listBusinessProducts>>[number];
 
-async function uploadProductImage(businessId: string, file: File): Promise<string> {
+async function uploadProductImage(businessId: string, picked: File): Promise<string> {
+  const file = await prepareUploadPhoto(picked); // checked; an iPhone HEIC becomes a JPEG
   const ext = file.name.split(".").pop() ?? "jpg";
   const key = `${businessId}/products/${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage
@@ -48,8 +51,9 @@ export function ProductsManager({ businessId, visibleOnProfile }: Props) {
   const toggles = useSectionToggles(businessId);
   const hiddenFromProfile = (visibleOnProfile ?? toggles?.show_products) === false;
   const { data: products = [], refetch } = useQuery({
-    queryKey: ["products", businessId],
-    queryFn: () => listBusinessProducts({ data: { businessId } }),
+    // The owner's own list (read with their sign-in), so a business that is not published yet shows its saved products.
+    queryKey: ["products", businessId, "manage"],
+    queryFn: () => listManagedProducts({ data: { businessId } }),
   });
   const upsert = useServerFn(upsertBusinessProduct);
   const del = useServerFn(deleteBusinessProduct);
@@ -117,12 +121,12 @@ export function ProductsManager({ businessId, visibleOnProfile }: Props) {
       const picked = Array.from(files).slice(0, remaining);
       const uploaded: string[] = [];
       for (const f of picked) {
-        if (!f.type.startsWith("image/")) continue;
-        if (f.size > 10 * 1024 * 1024) {
-          setError("Each image must be under 10MB.");
-          continue;
+        // One file that cannot be used does not lose the others.
+        try {
+          uploaded.push(await uploadProductImage(businessId, f));
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "Upload failed.");
         }
-        uploaded.push(await uploadProductImage(businessId, f));
       }
       setImages((prev) => [...prev, ...uploaded]);
     } catch (e) {

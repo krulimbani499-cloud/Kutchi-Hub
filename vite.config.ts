@@ -7,6 +7,8 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  // The commit being built (Vercel sets the variable), sent as the x-build header of every page (src/server.ts).
+  vite: { define: { __BUILD_ID__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || "local") } },
   // Run the server functions next to the database (Supabase ap-south-1, Mumbai). On Vercel this is also set in vercel.json;
   // having it here as well means a future deploy cannot silently fall back to the default region (iad1, ~250 ms per query).
   // (The config wrapper types only a few nitro options, but passes the whole object on to nitro, hence the cast.)

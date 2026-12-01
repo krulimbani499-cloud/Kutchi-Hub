@@ -57,7 +57,8 @@ import { RelatedBusinesses } from "./RelatedBusinesses";
 import { ShareMenu } from "./ShareMenu";
 import { trackRecentlyViewed } from "@/hooks/useRecentlyViewed";
 import type { Tables } from "@/integrations/supabase/types";
-import { isOpenNow } from "@/lib/business-hours";
+import { isOpenNow, wallClockDate } from "@/lib/business-hours";
+import { INDIA_TIME_ZONE, isDiscountActive } from "@/lib/india-date";
 import { AppDiscountCard } from "./AppDiscountCard";
 
 interface BusinessDetailProps {
@@ -156,9 +157,11 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
   };
 
   const hours = (business.hours as Record<string, string> | null) ?? {};
-  const today = new Date().toLocaleDateString("en-US", { weekday: "short" }).toLowerCase();
+  // The shop's clock (India), on the server and in the browser alike.
+  const indiaNow = wallClockDate(INDIA_TIME_ZONE);
+  const today = indiaNow.toLocaleDateString("en-US", { weekday: "short" }).toLowerCase();
   const todayHours = hours[today];
-  const isOpen = isOpenNow(business.hours) === true;
+  const isOpen = isOpenNow(business.hours, indiaNow) === true;
   const callNumbers = [business.phone, business.phone_secondary].filter((n): n is string => !!n);
   const addressLine = [business.address, business.city, business.state, business.pincode].filter(Boolean).join(", ");
   const mapsHref = business.google_maps_url;
@@ -176,11 +179,7 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
   const coverSrc = business.featured_image_url ?? galleryPhotos[0]?.url ?? null;
   // What the photos on this page are called for search engines: "<Business> <City> <category>".
   const photoAlt = [business.name, business.city, business.categories?.name].filter(Boolean).join(" ");
-  const discountActive =
-    typeof business.app_discount_percent === "number" &&
-    business.app_discount_percent > 0 &&
-    (!business.app_discount_valid_until ||
-      new Date(business.app_discount_valid_until) >= new Date(new Date().toDateString()));
+  const discountActive = isDiscountActive(business.app_discount_percent, business.app_discount_valid_until);
 
   const handleReview = async (e: React.FormEvent) => {
     e.preventDefault();

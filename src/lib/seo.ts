@@ -1,7 +1,7 @@
 // Central SEO helpers for Kutchi Hub.
 // Keep this file the single source of truth for BASE_URL, canonical URLs,
 // and JSON-LD builders — used across route head() functions.
-import { INSTAGRAM_URL, PLAY_STORE_URL } from "./contact";
+import { APP_STORE_URL, INSTAGRAM_URL, PLAY_STORE_URL } from "./contact";
 
 // The canonical host is www: kutchihub.com (no www) redirects here at the Vercel domain level.
 export const BASE_URL = "https://www.kutchihub.com";
@@ -34,7 +34,7 @@ export function organizationLd() {
     url: BASE_URL,
     logo: `${BASE_URL}/favicon.png`,
     // The profile address without the share-tracking part.
-    sameAs: [INSTAGRAM_URL.split("?")[0], PLAY_STORE_URL],
+    sameAs: [INSTAGRAM_URL.split("?")[0], PLAY_STORE_URL, APP_STORE_URL],
   };
 }
 

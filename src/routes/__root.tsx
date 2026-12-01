@@ -21,6 +21,7 @@ import appCss from "../styles.css?url";
 import logoIcon from "@/assets/kutchi-hub-logo.png";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SITE_NAME } from "@/lib/seo";
+import { APP_STORE_ID } from "@/lib/contact";
 import { ComingSoonGate } from "@/components/ComingSoonGate";
 import { NativeBackButton } from "@/components/NativeBackButton";
 import { FloatingWhatsApp } from "@/components/FloatingWhatsApp";
@@ -109,6 +110,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // No og:url here: every page that has a canonical address sets its own (a shared one would point other pages at the home page).
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@kutchihub" },
+      // Safari on iPhone / iPad shows its own "open in the App Store" banner for this. Only Safari draws it: an app's web view does not.
+      { name: "apple-itunes-app", content: `app-id=${APP_STORE_ID}` },
       { name: "theme-color", content: "#ff6a00" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
@@ -141,10 +144,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         children:
           "try{var w=window,c=w.Capacitor,d=document.documentElement,ios=(c&&c.getPlatform&&c.getPlatform()==='ios')||!!(w.webkit&&w.webkit.messageHandlers&&w.webkit.messageHandlers.bridge);if(ios){d.setAttribute('data-native-ios','1');if(!document.querySelector('meta[data-ios-viewport]')){var m=document.createElement('meta');m.name='viewport';m.content='" +
           IOS_VIEWPORT +
-          "';m.setAttribute('data-ios-viewport','1');document.head.appendChild(m)}}if(ios||(c&&c.isNativePlatform&&c.isNativePlatform()))d.setAttribute('data-native','1')}catch(e){}",
+          "';m.setAttribute('data-ios-viewport','1');document.head.appendChild(m)}}if(ios||(c&&c.isNativePlatform&&c.isNativePlatform()))d.setAttribute('data-native','1');var u=navigator.userAgent;if(/iPhone|iPad|iPod/i.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))d.setAttribute('data-os','ios')}catch(e){}",
       },
     ],
-    styles: [{ children: "html[data-native-ios] [data-ios-hide]{display:none!important}" }],
+    styles: [
+      { children: "html[data-native-ios] [data-ios-hide]{display:none!important}" },
+      // Download buttons, before the first paint: none inside our apps, and the App Store first on an iPhone / iPad.
+      { children: "html[data-native] [data-download-app]{display:none!important}html[data-os=ios] [data-store=apple]{order:-1}" },
+    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,

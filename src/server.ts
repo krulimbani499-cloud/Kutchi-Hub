@@ -4,6 +4,20 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { cacheControl, hasAuthCookie, mayEdgeCache } from "./lib/cache-policy";
 
+/** The commit this server was built from (vite.config.ts). */
+declare const __BUILD_ID__: string;
+
+/**
+ * Names the build that MADE a page, in the x-build header. A copy kept by a cache keeps the header it was made with, so an old
+ * page can be told apart from a new one: curl -sI https://www.kutchihub.com/categories
+ */
+function stampBuild(response: Response): Response {
+  if (!(response.headers.get("content-type") ?? "").toLowerCase().includes("text/html")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("x-build", __BUILD_ID__);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
@@ -78,7 +92,7 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return withEdgeCache(request, await normalizeCatastrophicSsrResponse(response));
+      return stampBuild(withEdgeCache(request, await normalizeCatastrophicSsrResponse(response)));
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

@@ -8,6 +8,7 @@ import type { Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 import { EDIT_LOCKED_MESSAGE, friendlyEditError, isEditLockedError } from "@/lib/edit-lock";
 import { usePlanLimits } from "@/hooks/usePlanLimits";
+import { prepareUploadPhoto } from "@/lib/photo-upload";
 
 interface PhotoUploaderProps {
   businessId: string;
@@ -43,10 +44,13 @@ export function PhotoUploader({ businessId, featuredImage, initialPhotos, onFeat
   };
   useEffect(() => () => cancelPress(), []);
 
+  // Two separate effects: choosing a featured photo must not put back the list the page was opened with (that hid new uploads).
   useEffect(() => {
     setPhotos(initialPhotos);
+  }, [initialPhotos]);
+  useEffect(() => {
     setFeatured(featuredImage);
-  }, [featuredImage, initialPhotos]);
+  }, [featuredImage]);
 
   // The plan's photo limit (-1 = unlimited). While it is unknown, or if it could not be read, the old cap of 10 applies.
   const planLimits = usePlanLimits(businessId);
@@ -68,10 +72,13 @@ export function PhotoUploader({ businessId, featuredImage, initialPhotos, onFeat
     setUploading(true);
     try {
       let displayOrder = photos.length;
-      for (const file of toUpload) {
-        if (!file.type.startsWith("image/")) continue;
-        if (file.size > 10 * 1024 * 1024) {
-          setError(`${file.name} is larger than 10MB`);
+      for (const picked of toUpload) {
+        // Checks the picture and converts an iPhone HEIC to JPEG; a file that cannot be used is skipped with the reason.
+        let file: File;
+        try {
+          file = await prepareUploadPhoto(picked);
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "Upload failed");
           continue;
         }
         const ext = file.name.split(".").pop() ?? "jpg";
@@ -166,7 +173,11 @@ export function PhotoUploader({ businessId, featuredImage, initialPhotos, onFeat
             multiple
             accept="image/*"
             className="hidden"
-            onChange={(e) => handleFiles(e.target.files)}
+            onChange={(e) => {
+              void handleFiles(e.target.files);
+              // The iPhone camera names every shot "image.jpg": clear the field so the next one is always noticed.
+              e.target.value = "";
+            }}
             disabled={uploading || photos.length >= MAX_PHOTOS}
           />
         </label>
