@@ -1,11 +1,12 @@
-import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { ListingPageSkeleton } from "@/components/layout/PageSkeleton";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { getCityPageData } from "@/lib/businesses.functions";
 import { ResultsHeader } from "@/components/search/ResultsHeader";
-import { StaticResults } from "@/components/search/StaticResults";
+import { StaticResults, type ResultGroup } from "@/components/search/StaticResults";
 import { CategoryChip, LandingFaq, LandingIntro, LinkChips } from "@/components/search/LandingContent";
-import { cityCopy, landingFacts, landingHead } from "@/lib/seo-landing";
+import { cityCopy, citySlug, landingFacts, landingHead } from "@/lib/seo-landing";
+import { MIN_CITY_INDEX } from "@/lib/seo-thresholds";
 
 const cityPageOptions = (slug: string) =>
   queryOptions({
@@ -18,21 +19,62 @@ type CityData = Awaited<ReturnType<typeof getCityPageData>>;
 /** The wording of the page (title, description, intro, FAQ) from its data: the head and the page read the same text. */
 const copyFor = (d: CityData) => cityCopy({ city: d.cityName, facts: landingFacts(d.businesses, d.total, d.cityName), categories: d.categories });
 
+/**
+ * The city's businesses under their categories, the category with the most businesses first. Inside a category the order of the
+ * list is kept (paid plans, then rating, then newest).
+ */
+function groupByCategory(d: CityData): ResultGroup<CityData["businesses"][number]>[] {
+  const bySlug = new Map<string, CityData["businesses"]>();
+  for (const b of d.businesses) {
+    const key = b.categories?.slug ?? "";
+    bySlug.set(key, [...(bySlug.get(key) ?? []), b]);
+  }
+  return [...bySlug]
+    .map(([slug, businesses]) => ({
+      key: slug || "other",
+      name: businesses[0].categories?.name ?? "Other businesses",
+      href: slug ? { category: slug, city: d.citySlug } : null,
+      businesses,
+    }))
+    // Businesses without a category go last.
+    .sort((a, b) => Number(!a.href) - Number(!b.href) || b.businesses.length - a.businesses.length || a.name.localeCompare(b.name))
+    .map((g) => ({
+      key: g.key,
+      businesses: g.businesses,
+      heading: g.href ? (
+        <Link to="/category/$slug/$city" params={{ slug: g.href.category, city: g.href.city }} className="hover:text-primary hover:underline">
+          {g.name} in {d.cityName} ({g.businesses.length})
+        </Link>
+      ) : (
+        `${g.name} (${g.businesses.length})`
+      ),
+    }));
+}
+
 export const Route = createFileRoute("/city/$slug")({
+  // One address per city: "/city/Ahmedabad" and other spellings are sent on (301) to the lowercase address.
+  beforeLoad: ({ params, location }) => {
+    const slug = citySlug(params.slug);
+    if (!slug) throw notFound();
+    if (location.pathname !== `/city/${slug}`) throw redirect({ to: "/city/$slug", params: { slug }, search: true, statusCode: 301 });
+  },
   loader: ({ context, params }) => context.queryClient.ensureQueryData(cityPageOptions(params.slug)),
-  head: ({ params, loaderData, matches }) => {
-    // This route is also the parent of /city/<city>/category/<category>: that page writes its own head.
-    if (!loaderData || (matches as Array<{ routeId: string }>).some((m) => m.routeId === "/city/$slug/category/$category")) return {};
-    const path = `/city/${loaderData.citySlug || params.slug}`;
+  head: ({ loaderData }) => {
+    if (!loaderData) return {};
+    const path = `/city/${loaderData.citySlug}`;
     return landingHead({
       copy: copyFor(loaderData),
       path,
       empty: loaderData.total === 0,
+      noindex: loaderData.total < MIN_CITY_INDEX,
       crumbs: [
         { name: "Home", url: "/" },
         { name: loaderData.cityName, url: path },
       ],
-      items: loaderData.businesses.map((b) => ({ name: b.name, url: `/business/${b.slug}` })),
+      // In the order they appear on the page (by category).
+      items: groupByCategory(loaderData)
+        .flatMap((g) => g.businesses)
+        .map((b) => ({ name: b.name, url: `/business/${b.slug}` })),
     });
   },
   pendingComponent: ListingPageSkeleton,
@@ -52,43 +94,27 @@ export const Route = createFileRoute("/city/$slug")({
   ),
 });
 
-/** /city/<city> is also the parent of /city/<city>/category/<category>: when that child page is open, it is shown instead. */
 function CityPage() {
-  const child = useChildMatches();
-  return child.length > 0 ? <Outlet /> : <CityIndex />;
-}
-
-function CityIndex() {
   const { slug } = Route.useParams();
   const { data } = useSuspenseQuery(cityPageOptions(slug));
-  const { cityName, citySlug, businesses, categories, total } = data;
+  const { cityName, citySlug: ownSlug, businesses, categories, total } = data;
   const copy = copyFor(data);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-5 sm:py-6">
-      <ResultsHeader city={cityName} total={total} landing={{ citySlug }} heading={`Top Businesses in ${cityName}`} />
-      {total > 0 && <LandingIntro paragraphs={copy.intro} />}
+      <ResultsHeader city={cityName} total={total} landing={{ citySlug: ownSlug }} heading={`Top Businesses in ${cityName}`} />
+      <LandingIntro paragraphs={copy.intro} />
       {categories.length > 0 && (
         <LinkChips title={`Browse ${cityName} by category`}>
           {categories.map((c) => (
-            <CategoryChip key={c.slug} citySlug={citySlug} slug={c.slug} name={c.name} count={c.count} />
+            <CategoryChip key={c.slug} citySlug={ownSlug} slug={c.slug} name={c.name} count={c.count} />
           ))}
         </LinkChips>
       )}
 
-      <StaticResults
-        businesses={businesses}
-        city={cityName}
-        filterSearch={{ city: cityName }}
-        empty={
-          <div className="rounded-xl border border-dashed border-border p-10 text-center text-muted-foreground">
-            No listings in {cityName} yet.{" "}
-            <Link to="/business/new" className="text-primary underline">Be the first to list</Link>
-          </div>
-        }
-      />
+      <StaticResults businesses={businesses} groups={groupByCategory(data)} city={cityName} filterSearch={{ city: cityName }} empty={null} />
 
-      {total > 0 && <LandingFaq faq={copy.faq} />}
+      <LandingFaq faq={copy.faq} />
     </div>
   );
 }

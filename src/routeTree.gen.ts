@@ -34,9 +34,10 @@ import { Route as PhotoSplatRouteImport } from './routes/photo.$'
 import { Route as TravelFlightBookingRouteImport } from './routes/travel.flight-booking'
 import { Route as AuthenticatedBusinessNewRouteImport } from './routes/_authenticated/business.new'
 import { Route as ApiPushDispatchRouteImport } from './routes/api.push.dispatch'
+import { Route as CategorySlugCityRouteImport } from './routes/category.$slug_.$city'
 import { Route as AuthenticatedBusinessSlugClaimRouteImport } from './routes/_authenticated/business.$slug.claim'
 import { Route as AuthenticatedBusinessSlugEditRouteImport } from './routes/_authenticated/business.$slug.edit'
-import { Route as CitySlugCategoryCategoryRouteImport } from './routes/city.$slug.category.$category'
+import { Route as CitySlugCategoryCategoryRouteImport } from './routes/city.$slug_.category.$category'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -163,6 +164,11 @@ const ApiPushDispatchRoute = ApiPushDispatchRouteImport.update({
   path: '/api/push/dispatch',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CategorySlugCityRoute = CategorySlugCityRouteImport.update({
+  id: '/category/$slug_/$city',
+  path: '/category/$slug/$city',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedBusinessSlugClaimRoute =
   AuthenticatedBusinessSlugClaimRouteImport.update({
     id: '/business/$slug/claim',
@@ -177,9 +183,9 @@ const AuthenticatedBusinessSlugEditRoute =
   } as any)
 const CitySlugCategoryCategoryRoute =
   CitySlugCategoryCategoryRouteImport.update({
-    id: '/category/$category',
-    path: '/category/$category',
-    getParentRoute: () => CitySlugRoute,
+    id: '/city/$slug_/category/$category',
+    path: '/city/$slug/category/$category',
+    getParentRoute: () => rootRouteImport,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -202,11 +208,12 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/business/$slug': typeof BusinessSlugRoute
   '/category/$slug': typeof CategorySlugRoute
-  '/city/$slug': typeof CitySlugRouteWithChildren
+  '/city/$slug': typeof CitySlugRoute
   '/photo/$': typeof PhotoSplatRoute
   '/travel/flight-booking': typeof TravelFlightBookingRoute
   '/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
+  '/category/$slug/$city': typeof CategorySlugCityRoute
   '/business/$slug/claim': typeof AuthenticatedBusinessSlugClaimRoute
   '/business/$slug/edit': typeof AuthenticatedBusinessSlugEditRoute
   '/city/$slug/category/$category': typeof CitySlugCategoryCategoryRoute
@@ -231,11 +238,12 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/business/$slug': typeof BusinessSlugRoute
   '/category/$slug': typeof CategorySlugRoute
-  '/city/$slug': typeof CitySlugRouteWithChildren
+  '/city/$slug': typeof CitySlugRoute
   '/photo/$': typeof PhotoSplatRoute
   '/travel/flight-booking': typeof TravelFlightBookingRoute
   '/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
+  '/category/$slug/$city': typeof CategorySlugCityRoute
   '/business/$slug/claim': typeof AuthenticatedBusinessSlugClaimRoute
   '/business/$slug/edit': typeof AuthenticatedBusinessSlugEditRoute
   '/city/$slug/category/$category': typeof CitySlugCategoryCategoryRoute
@@ -262,14 +270,15 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/business/$slug': typeof BusinessSlugRoute
   '/category/$slug': typeof CategorySlugRoute
-  '/city/$slug': typeof CitySlugRouteWithChildren
+  '/city/$slug': typeof CitySlugRoute
   '/photo/$': typeof PhotoSplatRoute
   '/travel/flight-booking': typeof TravelFlightBookingRoute
   '/_authenticated/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
+  '/category/$slug_/$city': typeof CategorySlugCityRoute
   '/_authenticated/business/$slug/claim': typeof AuthenticatedBusinessSlugClaimRoute
   '/_authenticated/business/$slug/edit': typeof AuthenticatedBusinessSlugEditRoute
-  '/city/$slug/category/$category': typeof CitySlugCategoryCategoryRoute
+  '/city/$slug_/category/$category': typeof CitySlugCategoryCategoryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -298,6 +307,7 @@ export interface FileRouteTypes {
     | '/travel/flight-booking'
     | '/business/new'
     | '/api/push/dispatch'
+    | '/category/$slug/$city'
     | '/business/$slug/claim'
     | '/business/$slug/edit'
     | '/city/$slug/category/$category'
@@ -327,6 +337,7 @@ export interface FileRouteTypes {
     | '/travel/flight-booking'
     | '/business/new'
     | '/api/push/dispatch'
+    | '/category/$slug/$city'
     | '/business/$slug/claim'
     | '/business/$slug/edit'
     | '/city/$slug/category/$category'
@@ -357,9 +368,10 @@ export interface FileRouteTypes {
     | '/travel/flight-booking'
     | '/_authenticated/business/new'
     | '/api/push/dispatch'
+    | '/category/$slug_/$city'
     | '/_authenticated/business/$slug/claim'
     | '/_authenticated/business/$slug/edit'
-    | '/city/$slug/category/$category'
+    | '/city/$slug_/category/$category'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -379,10 +391,12 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   BusinessSlugRoute: typeof BusinessSlugRoute
   CategorySlugRoute: typeof CategorySlugRoute
-  CitySlugRoute: typeof CitySlugRouteWithChildren
+  CitySlugRoute: typeof CitySlugRoute
   PhotoSplatRoute: typeof PhotoSplatRoute
   TravelFlightBookingRoute: typeof TravelFlightBookingRoute
   ApiPushDispatchRoute: typeof ApiPushDispatchRoute
+  CategorySlugCityRoute: typeof CategorySlugCityRoute
+  CitySlugCategoryCategoryRoute: typeof CitySlugCategoryCategoryRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -562,6 +576,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPushDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/category/$slug_/$city': {
+      id: '/category/$slug_/$city'
+      path: '/category/$slug/$city'
+      fullPath: '/category/$slug/$city'
+      preLoaderRoute: typeof CategorySlugCityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/business/$slug/claim': {
       id: '/_authenticated/business/$slug/claim'
       path: '/business/$slug/claim'
@@ -576,12 +597,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBusinessSlugEditRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/city/$slug/category/$category': {
-      id: '/city/$slug/category/$category'
-      path: '/category/$category'
+    '/city/$slug_/category/$category': {
+      id: '/city/$slug_/category/$category'
+      path: '/city/$slug/category/$category'
       fullPath: '/city/$slug/category/$category'
       preLoaderRoute: typeof CitySlugCategoryCategoryRouteImport
-      parentRoute: typeof CitySlugRoute
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -609,18 +630,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
-interface CitySlugRouteChildren {
-  CitySlugCategoryCategoryRoute: typeof CitySlugCategoryCategoryRoute
-}
-
-const CitySlugRouteChildren: CitySlugRouteChildren = {
-  CitySlugCategoryCategoryRoute: CitySlugCategoryCategoryRoute,
-}
-
-const CitySlugRouteWithChildren = CitySlugRoute._addFileChildren(
-  CitySlugRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
@@ -638,10 +647,12 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   BusinessSlugRoute: BusinessSlugRoute,
   CategorySlugRoute: CategorySlugRoute,
-  CitySlugRoute: CitySlugRouteWithChildren,
+  CitySlugRoute: CitySlugRoute,
   PhotoSplatRoute: PhotoSplatRoute,
   TravelFlightBookingRoute: TravelFlightBookingRoute,
   ApiPushDispatchRoute: ApiPushDispatchRoute,
+  CategorySlugCityRoute: CategorySlugCityRoute,
+  CitySlugCategoryCategoryRoute: CitySlugCategoryCategoryRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

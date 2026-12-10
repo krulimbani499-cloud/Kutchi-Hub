@@ -224,24 +224,24 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
       <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
         <Link to="/" className="hover:text-foreground">Home</Link>
         <span>›</span>
-        {business.city && (
+        {business.categories?.slug && (
           <>
-            <Link to="/city/$slug" params={{ slug: citySlug(business.city) }} className="hover:text-foreground">
-              {business.city}
+            <Link to="/category/$slug" params={{ slug: business.categories.slug }} className="hover:text-foreground">
+              {business.categories.name}
             </Link>
             <span>›</span>
           </>
         )}
-        {business.categories?.slug && (
+        {business.city && (
           <>
-            {/* The page this business is listed on: its category inside its city. */}
-            {business.city ? (
-              <Link to="/city/$slug/category/$category" params={{ slug: citySlug(business.city), category: business.categories.slug }} className="hover:text-foreground">
-                {business.categories.name}
+            {/* The page this business is listed on: its category inside its city (without a category: the city). */}
+            {business.categories?.slug ? (
+              <Link to="/category/$slug/$city" params={{ slug: business.categories.slug, city: citySlug(business.city) }} className="hover:text-foreground">
+                {business.city}
               </Link>
             ) : (
-              <Link to="/category/$slug" params={{ slug: business.categories.slug }} className="hover:text-foreground">
-                {business.categories.name}
+              <Link to="/city/$slug" params={{ slug: citySlug(business.city) }} className="hover:text-foreground">
+                {business.city}
               </Link>
             )}
             <span>›</span>
@@ -839,8 +839,8 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
       {business.categories?.slug && business.city && (
         <p data-back-to-listing className="mt-8 text-sm">
           <Link
-            to="/city/$slug/category/$category"
-            params={{ slug: citySlug(business.city), category: business.categories.slug }}
+            to="/category/$slug/$city"
+            params={{ slug: business.categories.slug, city: citySlug(business.city) }}
             className="font-medium text-primary underline-offset-2 hover:underline"
           >
             See all {business.categories.name} in {business.city}

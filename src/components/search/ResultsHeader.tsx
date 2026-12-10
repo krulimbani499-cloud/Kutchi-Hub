@@ -23,25 +23,34 @@ export function ResultsHeader({
   right,
   landing,
   heading,
+  cityHasPage = true,
 }: {
   q?: string;
   city?: string;
   category?: { name: string; slug: string } | null;
   total: number | null;
   right?: ReactNode;
-  landing?: { citySlug?: string; categories?: boolean };
+  /** `categoryFirst`: the category x city page, whose trail is "Home › Category › City". */
+  landing?: { citySlug?: string; categories?: boolean; categoryFirst?: boolean };
   /** Overrides the heading text (the city page says "Top Businesses in Bhuj"). */
   heading?: string;
+  /** false: the chosen city has no business, so it has no page of its own to link to. */
+  cityHasPage?: boolean;
 }) {
   const crumbs: Crumb[] = [{ label: "Home" }];
-  if (landing?.categories && category && !city) crumbs.push({ label: "Categories", landing: { kind: "categories" } });
-  if (city) {
-    const slug = landing?.citySlug || citySlug(city);
-    crumbs.push(slug ? { label: city, landing: { kind: "city", slug } } : { label: city });
+  if (landing?.categoryFirst && category && city) {
+    crumbs.push({ label: category.name, landing: { kind: "category", slug: category.slug } });
+    crumbs.push({ label: city });
+  } else {
+    if (landing?.categories && category && !city) crumbs.push({ label: "Categories", landing: { kind: "categories" } });
+    if (city) {
+      const slug = landing?.citySlug || citySlug(city);
+      crumbs.push(slug && cityHasPage ? { label: city, landing: { kind: "city", slug } } : { label: city });
+    }
+    if (category) crumbs.push({ label: category.name, landing: { kind: "category", slug: category.slug } });
+    else if (q) crumbs.push({ label: `“${q}”` });
+    if (total !== null) crumbs.push({ label: listingCountLabel(total) });
   }
-  if (category) crumbs.push({ label: category.name, landing: { kind: "category", slug: category.slug } });
-  else if (q) crumbs.push({ label: `“${q}”` });
-  if (total !== null) crumbs.push({ label: listingCountLabel(total) });
 
   return (
     <header className="mb-4">

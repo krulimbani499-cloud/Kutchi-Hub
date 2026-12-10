@@ -47,7 +47,7 @@ export const Route = createFileRoute("/business/$slug")({
           photos?: Array<{ url: string }>;
           avgRating?: number;
           reviewCount?: number;
-          reviews?: Array<{ rating: number; comment: string | null; created_at: string; profiles?: { display_name: string | null } | null }>;
+          reviews?: Array<{ rating: number; review: string | null; created_at: string; profiles?: { display_name: string | null } | null }>;
         }
       | undefined;
     const b = ld?.business;
@@ -128,13 +128,14 @@ export const Route = createFileRoute("/business/$slug")({
         reviewCount,
       };
     }
-    const topReviews = (ld?.reviews ?? []).slice(0, 5).filter((r) => r.comment);
+    // The text of a review is in the `review` column; reviews with only stars are left out.
+    const topReviews = (ld?.reviews ?? []).filter((r) => r.review?.trim()).slice(0, 5);
     if (topReviews.length > 0) {
       jsonLd.review = topReviews.map((r) => ({
         "@type": "Review",
         reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 },
         author: { "@type": "Person", name: r.profiles?.display_name ?? "Customer" },
-        reviewBody: r.comment,
+        reviewBody: r.review,
         datePublished: r.created_at,
       }));
     }
@@ -146,9 +147,9 @@ export const Route = createFileRoute("/business/$slug")({
         ldScript(
           breadcrumbLd([
             { name: "Home", url: "/" },
-            ...(city ? [{ name: city, url: `/city/${citySlug(city)}` }] : []),
-            // The category inside its city: the page this business is listed on.
-            ...(cat && city && b?.categories?.slug ? [{ name: cat, url: comboPath(city, b.categories.slug) }] : cat && b?.categories?.slug ? [{ name: cat, url: `/category/${b.categories.slug}` }] : []),
+            // Home > Category > City, as on the page; the city step is the category inside that city.
+            ...(cat && b?.categories?.slug ? [{ name: cat, url: `/category/${b.categories.slug}` }] : []),
+            ...(city ? [{ name: city, url: b?.categories?.slug ? comboPath(city, b.categories.slug) : `/city/${citySlug(city)}` }] : []),
             { name, url: path },
           ]),
         ),

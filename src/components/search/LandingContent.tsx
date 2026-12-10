@@ -55,7 +55,7 @@ export function CityChip({ slug, category, name, count }: { slug: string; catego
     </>
   );
   return category ? (
-    <Link to="/city/$slug/category/$category" params={{ slug, category }} className={chip}>
+    <Link to="/category/$slug/$city" params={{ slug: category, city: slug }} className={chip}>
       {body}
     </Link>
   ) : (
@@ -73,7 +73,7 @@ export function CategoryChip({ citySlug, slug, name, count }: { citySlug?: strin
     </>
   );
   return citySlug ? (
-    <Link to="/city/$slug/category/$category" params={{ slug: citySlug, category: slug }} className={chip}>
+    <Link to="/category/$slug/$city" params={{ slug, city: citySlug }} className={chip}>
       {body}
     </Link>
   ) : (

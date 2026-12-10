@@ -23,9 +23,10 @@ import { resolveCoords } from "./coords.server";
 import { cityKey, haversineKm } from "./places";
 import { isOpenNow, wallClockDate } from "./business-hours";
 import { buildDirectory, type Directory, type DirectoryCategory, type DirectoryRow } from "./directory";
-import { citySlug, parseKeywords, pickCityName, prettySlug, type CategoryLink } from "./seo-landing";
+import { citySlug, parseKeywords, pickCityName } from "./seo-landing";
 import { cleanSearchTerm, compareTop, matchedIn, matchesTerm, pickHasNames, visibleMatches, type ShowSwitches } from "./all-business";
 import { NEARBY_WIDE_RADIUS_KM, rankNearby } from "./nearby";
+import { MIN_CITY_INDEX, MIN_COMBO_INDEX } from "./seo-thresholds";
 import cityCentres from "@/data/city-coords.json";
 import { cityCentres as groupCentres, orderByNearestCity, pageOfSplit, type Point } from "./search-split";
 
@@ -2602,34 +2603,38 @@ export const getCityPageData = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ slug: z.string() }).parse(input))
   .handler(async ({ data }) => cachedFor(`directory:city:${citySlug(data.slug)}`, ms(MEMORY_TTL_S.landing), () => runCityPageData(data)));
 
+/** The city page lists every published business of the city (the largest has a few dozen); a ceiling all the same. */
+const CITY_PAGE_LIMIT = 500;
+
 async function runCityPageData(data: { slug: string }) {
     const supabase = createServerSupabaseClient();
     const slug = citySlug(data.slug);
     const { dir } = await loadDirectory();
     const entry = dir.cities.get(slug);
-    // A city that no published business uses: an empty page (noindex), named from its address part.
-    if (!entry) return { cityName: prettySlug(slug), citySlug: slug, businesses: [], total: 0, categories: [] as CategoryLink[] };
+    // A city that no published business uses does not exist: "not found" (404).
+    if (!entry) throw notFound();
 
     const { data: businesses, error } = await supabase
       .from("businesses")
       .select(
-        "id, name, slug, description, address, city, phone, verified, plan_tier_order, featured_image, hours, categories:category_id(id, name, slug, color), business_reviews(rating)",
+        "id, name, slug, description, address, city, phone, verified, plan_tier_order, featured_image, hours, created_at, categories:category_id(id, name, slug, color), business_reviews(rating)",
       )
       .eq("status", "published")
       .in("city", entry.variants)
       .order("plan_tier_order", { ascending: false })
-      .order("plan_featured", { ascending: false })
-      .order("verified", { ascending: false })
-      .order("name", { ascending: true })
-      .limit(80);
+      .order("created_at", { ascending: false })
+      .limit(CITY_PAGE_LIMIT);
     if (error) throw new Error(error.message);
-    const listings = withRatingSummary(businesses);
+    // Paid plans first (Enterprise, Platinum, Gold, Silver), then rating, then newest.
+    const listings = withRatingSummary(businesses).sort(compareTop);
+    // The directory map can be a minute old: the last business of the city may have been unpublished since.
+    if (listings.length === 0) throw notFound();
     return {
       cityName: entry.name,
       citySlug: slug,
       businesses: listings,
-      total: Math.max(entry.count, listings.length),
-      /** ALL its categories with their number of businesses (not only the ones among the 80 listed). */
+      total: listings.length < CITY_PAGE_LIMIT ? listings.length : Math.max(entry.count, listings.length),
+      /** ALL its categories with their number of businesses. */
       categories: entry.categories,
     };
 }
@@ -2671,6 +2676,9 @@ export const getCityCategoryPageData = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => cachedFor(`directory:combo:${citySlug(data.city)}|${data.category}`, ms(MEMORY_TTL_S.landing), () => runCityCategoryPageData(data)));
 
+/** Businesses listed on one city x category page. */
+const COMBO_PAGE_LIMIT = 200;
+
 async function runCityCategoryPageData(data: { city: string; category: string }) {
     const supabase = createServerSupabaseClient();
     const slug = citySlug(data.city);
@@ -2688,23 +2696,44 @@ async function runCityCategoryPageData(data: { city: string; category: string })
     const otherCategories = entry.categories.filter((c) => c.slug !== data.category).slice(0, 10);
     const otherCities = (dir.categories.get(data.category)?.cities ?? []).filter((c) => c.slug !== slug).slice(0, 10);
 
+    // The one query of this page: the businesses with their category and ratings.
     const { data: businesses, error } = await supabase
       .from("businesses")
-      .select(BUSINESS_LIST_COLUMNS)
+      .select(`${BUSINESS_LIST_COLUMNS}, created_at`)
       .eq("status", "published")
       .eq("categories.slug", data.category)
       .in("city", entry.variants)
       .order("plan_tier_order", { ascending: false })
-      .order("plan_featured", { ascending: false })
-      .order("verified", { ascending: false })
-      .order("name", { ascending: true })
-      .limit(80);
+      .order("created_at", { ascending: false })
+      .limit(COMBO_PAGE_LIMIT);
     if (error) throw new Error(error.message);
-    const listings = withRatingSummary(businesses);
-    return { cityName, citySlug: slug, category: categoryRow, businesses: listings, total: Math.max(pair.count, listings.length), keywords, otherCategories, otherCities };
+    const listings = withRatingSummary(businesses as unknown as Array<ComboRow>).sort(compareTop);
+    if (listings.length === 0) throw notFound();
+    const total = listings.length < COMBO_PAGE_LIMIT ? listings.length : Math.max(pair.count, listings.length);
+    return { cityName, citySlug: slug, category: categoryRow, businesses: listings, total, keywords, otherCategories, otherCities };
 }
 
-/** For /sitemap.xml: only pages that have at least one published business, each with the date its content last changed. */
+type ComboRow = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  address: string | null;
+  city: string | null;
+  phone: string | null;
+  verified: boolean;
+  plan_tier_order: number | null;
+  featured_image: string | null;
+  hours: Json | null;
+  created_at: string;
+  categories: { id: string; name: string; slug: string; color: string | null };
+  business_reviews: Array<{ rating: number }> | null;
+};
+
+/**
+ * For /sitemap.xml: only pages that are indexed (city and city x category pages need enough published businesses, see
+ * seo-thresholds.ts), each with the date its content last changed.
+ */
 export const getSitemapData = createServerFn({ method: "GET" }).handler(async () =>
   // Reads every published business (a full table scan): kept for 10 minutes per server instance. Only crawlers read the sitemap.
   cachedFor("sitemap", ms(MEMORY_TTL_S.sitemap), async () => {
@@ -2714,8 +2743,8 @@ export const getSitemapData = createServerFn({ method: "GET" }).handler(async ()
     return {
       businesses: rows.map((r) => ({ slug: r.slug, updated_at: r.updated_at })),
       categories: [...dir.categories.values()].map((c) => ({ slug: c.slug, lastmod: c.lastmod })),
-      cities: [...dir.cities.values()].map((c) => ({ slug: c.slug, lastmod: c.lastmod })),
-      combos: dir.combos.map((c) => ({ city: c.city, category: c.category, lastmod: c.lastmod })),
+      cities: [...dir.cities.values()].filter((c) => c.count >= MIN_CITY_INDEX).map((c) => ({ slug: c.slug, lastmod: c.lastmod })),
+      combos: dir.combos.filter((c) => c.count >= MIN_COMBO_INDEX).map((c) => ({ city: c.city, category: c.category, lastmod: c.lastmod })),
     };
   }),
 );

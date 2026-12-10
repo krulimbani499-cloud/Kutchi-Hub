@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { citySlug } from "@/lib/seo-landing";
 
 /**
- * A link to a category's own page: /city/<city>/category/<slug> when a city is chosen AND it has at least one business of that
+ * A link to a category's own page: /category/<slug>/<city> when a city is chosen AND it has at least one business of that
  * category (only those pages exist), otherwise /category/<slug>.
  */
 export function CategoryPageLink({
@@ -24,7 +24,7 @@ export function CategoryPageLink({
 }) {
   const inCity = city ? citySlug(city) : "";
   return inCity ? (
-    <Link to="/city/$slug/category/$category" params={{ slug: inCity, category: slug }} className={className} title={title} style={style}>
+    <Link to="/category/$slug/$city" params={{ slug, city: inCity }} className={className} title={title} style={style}>
       {children}
     </Link>
   ) : (

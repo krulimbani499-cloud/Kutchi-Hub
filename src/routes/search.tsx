@@ -291,6 +291,7 @@ function SearchPage() {
         city={city}
         category={activeCategory}
         total={loading || resultsStale ? null : total}
+        cityHasPage={(cityTotal ?? total) > 0}
         right={<p className="max-w-full shrink-0 pb-1 text-sm text-muted-foreground">{countText}</p>}
       />
 

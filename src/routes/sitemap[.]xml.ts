@@ -30,14 +30,14 @@ export const Route = createFileRoute("/sitemap.xml")({
         let complete = true;
         try {
           const data = await getSitemapData();
-          // Only pages that have at least one published business are listed (the data is built from the published businesses), each
-          // with the date its content last changed (the newest business in it). Empty pages are noindex and not listed.
+          // Only indexed pages are listed (the data is built from the published businesses; city and city x category pages need
+          // enough of them, see seo-thresholds.ts), each with the date its content last changed (the newest business in it).
           // The home page and the two full lists change whenever any business does.
           const newest = day(data.businesses.reduce<string | null>((a, b) => (b.updated_at && (!a || b.updated_at > a) ? b.updated_at : a), null));
           for (const e of entries) if (e.path === "/" || e.path === "/categories" || e.path === "/all-business") e.lastmod = newest;
           for (const c of data.categories) entries.push({ path: `/category/${c.slug}`, changefreq: "weekly", priority: "0.8", lastmod: day(c.lastmod) });
           for (const c of data.cities) entries.push({ path: `/city/${c.slug}`, changefreq: "weekly", priority: "0.7", lastmod: day(c.lastmod) });
-          for (const c of data.combos) entries.push({ path: `/city/${c.city}/category/${c.category}`, changefreq: "weekly", priority: "0.7", lastmod: day(c.lastmod) });
+          for (const c of data.combos) entries.push({ path: `/category/${c.category}/${c.city}`, changefreq: "weekly", priority: "0.7", lastmod: day(c.lastmod) });
           for (const b of data.businesses) {
             entries.push({ path: `/business/${b.slug}`, changefreq: "weekly", priority: "0.6", lastmod: day(b.updated_at) });
           }

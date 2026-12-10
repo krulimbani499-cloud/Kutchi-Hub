@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { ListingPageSkeleton } from "@/components/layout/PageSkeleton";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { getBannerAdsForCategory, getCategoryPageData } from "@/lib/businesses.functions";
@@ -6,7 +6,7 @@ import { CategoryBanner } from "@/components/category/CategoryBanner";
 import { ResultsHeader } from "@/components/search/ResultsHeader";
 import { StaticResults } from "@/components/search/StaticResults";
 import { CityChip, LandingFaq, LandingIntro, LinkChips } from "@/components/search/LandingContent";
-import { categoryCopy, landingFacts, landingHead, parseKeywords } from "@/lib/seo-landing";
+import { categoryCopy, citySlug, landingFacts, landingHead, parseKeywords } from "@/lib/seo-landing";
 
 const categoryPageOptions = (slug: string) =>
   queryOptions({
@@ -26,6 +26,12 @@ const copyFor = (d: CategoryData) =>
   });
 
 export const Route = createFileRoute("/category/$slug")({
+  // One address per category: "/category/Clothes" is sent on (301) to the lowercase address.
+  beforeLoad: ({ params, location }) => {
+    const slug = citySlug(params.slug);
+    if (!slug) throw notFound();
+    if (location.pathname !== `/category/${slug}`) throw redirect({ to: "/category/$slug", params: { slug }, search: true, statusCode: 301 });
+  },
   loader: async ({ context, params }) => {
     const data = await context.queryClient.ensureQueryData(categoryPageOptions(params.slug));
     // Does this category have a banner in ANY city? The banner shown to a visitor depends on their saved city (known only in the
@@ -78,8 +84,8 @@ function CategoryPage() {
       <LandingIntro paragraphs={copy.intro} />
 
       {cityLinks.length > 0 && (
-        <LinkChips title={`${category.name} by city`}>
-          {cityLinks.slice(0, 24).map((c) => (
+        <LinkChips title="Browse by city">
+          {cityLinks.map((c) => (
             <CityChip key={c.slug} slug={c.slug} category={category.slug} name={c.name} count={c.count} />
           ))}
         </LinkChips>

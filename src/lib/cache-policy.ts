@@ -76,6 +76,7 @@ export function edgeProfileFor(pathname: string): EdgeProfile | null {
   // /business/new is the (logged-in) add-a-business form, not a business page.
   if (p === "/business/new") return null;
   if (/^\/(business|category|city)\/[^/]+$/.test(p)) return "page";
+  if (/^\/category\/[^/]+\/[^/]+$/.test(p)) return "page";
   if (/^\/city\/[^/]+\/category\/[^/]+$/.test(p)) return "page";
   return null;
 }

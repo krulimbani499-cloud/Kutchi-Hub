@@ -2,20 +2,24 @@
 // Everything here is a pure function of the data (no database, no browser): the same facts always give the same words, so the
 // server-rendered page, its <head> and the JSON-LD always agree, and the wording can be tested on its own.
 import { BASE_URL, SITE_NAME, breadcrumbLd, faqLd, itemListLd, ldScript, type Crumb } from "./seo";
+import { tierGroup, tierLabel } from "./all-business";
 
 // ---------------------------------------------------------------- slugs
 
 /** "Vadagam (Aravalli)" -> "vadagam-aravalli". The ONE place a city name becomes an address part (pages, links, sitemap). */
 export const citySlug = (city: string): string =>
   String(city)
+    .trim()
     .toLowerCase()
+    .replace(/&/g, " and ")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
 export const cityPath = (city: string) => `/city/${citySlug(city)}`;
-export const comboPath = (city: string, categorySlug: string) => `/city/${citySlug(city)}/category/${categorySlug}`;
+/** The page of one category in one city: /category/<category>/<city>. */
+export const comboPath = (city: string, categorySlug: string) => `/category/${categorySlug}/${citySlug(city)}`;
 
-/** "himatnagar" -> "Himatnagar", for an address part that no business uses (such a page is noindex). */
+/** "himatnagar" -> "Himatnagar", for an address part that no business uses. */
 export const prettySlug = (slug: string): string =>
   slug
     .split("-")
@@ -76,6 +80,7 @@ export type LandingBusiness = {
   verified?: boolean | null;
   avgRating?: number | null;
   reviewCount?: number | null;
+  plan_tier_order?: number | null;
 };
 
 export type RatedPick = { name: string; rating: number; reviews: number };
@@ -90,6 +95,8 @@ export type LandingFacts = {
   rated: RatedPick[];
   /** Places named in the addresses of at least two businesses ("Sahakari Jin", "Station Road"). */
   areas: string[];
+  /** How many have each paid plan badge, best plan first: [{ label: "Platinum", count: 1 }, { label: "Gold", count: 2 }]. */
+  plans: Array<{ label: string; count: number }>;
 };
 
 const NOT_AN_AREA = /^(india|gujarat|rajasthan|maharashtra|kutch|kachchh|gj|raj|dist\.?|district|taluka|tal\.?)$/i;
@@ -131,11 +138,23 @@ export function landingFacts(businesses: LandingBusiness[], total?: number, city
     names: businesses.slice(0, 3).map((b) => b.name),
     rated,
     areas: commonAreas(businesses.map((b) => b.address), city),
+    plans: [5, 4, 3, 2]
+      .map((tier) => ({ label: tierLabel(tier), count: businesses.filter((b) => tierGroup(b.plan_tier_order) === tier).length }))
+      .filter((p) => p.count > 0),
   };
 }
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const rating1 = (n: number) => n.toFixed(1);
+/** "1 business", "3 businesses". Category names are never used as the counted noun ("3 architect" is not English). */
+export const businessCount = (n: number) => `${n} ${plural(n, "business", "businesses")}`;
+
+/** "Includes 1 Platinum and 2 Gold members." Empty when nobody has a paid plan. */
+function planSentence(plans: LandingFacts["plans"]): string {
+  const total = plans.reduce((sum, p) => sum + p.count, 0);
+  if (total === 0) return "";
+  return `Includes ${sayList(plans.map((p) => `${p.count} ${p.label}`), 4)} ${plural(total, "member", "members")}.`;
+}
 
 function ratedSentence(rated: RatedPick[]): string {
   const bits = rated.map((r) => `${r.name} (${rating1(r.rating)}★, ${r.reviews} ${plural(r.reviews, "review", "reviews")})`);
@@ -173,51 +192,47 @@ function fitDescription(build: (names: string[]) => string, names: string[], max
 
 const CTA = `Call / WhatsApp directly on ${SITE_NAME}.`;
 
-// ---------------------------------------------------------------- city x category: "Top Building Materials in Himatnagar"
+// ---------------------------------------------------------------- city x category: "Building Materials in Himatnagar"
 
 export function comboCopy(o: { category: string; city: string; facts: LandingFacts; keywords: string[] }): LandingCopy {
   const { category: cat, city, facts, keywords } = o;
-  const lc = lower(cat);
   const words = wordsOf(keywords);
-  const nouns = words.slice(0, 2).map(titleCase);
   const n = facts.count;
-  const head = `Top ${cat} in ${city}`;
+  const head = `${cat} in ${city}`;
 
-  // The wished form is "Top <Category> in <City> – <N> <Nouns> | Kutchi Hub". When that is longer than 60 characters the brand is dropped
-  // first (the words people search for matter more), then the second noun, and only then the nouns themselves.
-  const title = fitTitle([
-    ...(nouns.length === 2 && n > 1 ? [`${head} – ${n} ${nouns.join(" & ")} | ${SITE_NAME}`, `${head} – ${n} ${nouns.join(" & ")}`] : []),
-    ...(nouns.length >= 1 && n > 1 ? [`${head} – ${n} ${nouns[0]} | ${SITE_NAME}`, `${head} – ${n} ${nouns[0]}`] : []),
-    `${head} – ${n} ${plural(n, "Listing", "Listings")} | ${SITE_NAME}`,
-    `${head} – ${n} ${plural(n, "Listing", "Listings")}`,
-    `${head} | ${SITE_NAME}`,
-    head,
-  ]);
+  // About 60 characters: the long suffix when it fits, a shorter one when it does not, none for a long category name.
+  const title = fitTitle([`${head} | Kutchi Patidar Businesses - ${SITE_NAME}`, `${head} | Kutchi Patidar Businesses`, `${head} | ${SITE_NAME}`, head]);
 
-  const description = fitDescription(
-    (names) => `${n} ${lc} in ${city}${names.length ? `: ${sayList(names)}` : ""}. ${CTA}`,
-    facts.names,
-  );
+  const found = `${head}: find ${n} trusted Kutchi Kadva Patidar ${plural(n, "business", "businesses")}.`;
+  const options = [
+    `${found} View phone, address, photos and reviews on ${SITE_NAME}.`,
+    `${found} View phone, address and photos.`,
+    found,
+    `${head}: ${businessCount(n)} on ${SITE_NAME}.`,
+  ];
+  const description = tidy(options.find((d) => d.length <= 160) ?? options[options.length - 1]);
 
-  const intro: string[] = [];
-  intro.push(
-    `${SITE_NAME} lists ${n} ${plural(n, "business", "businesses")} under ${cat} in ${city}${facts.verified > 0 ? `, ${facts.verified} of them verified` : ""}.` +
-      (facts.rated.length ? ` ${ratedSentence(facts.rated)}` : facts.names.length ? ` Listed first: ${sayList(facts.names)}.` : "") +
-      (facts.areas.length ? ` Listings are spread around ${sayList(facts.areas)}.` : ""),
-  );
-  intro.push(
+  const intro: string[] = [
+    [
+      `${SITE_NAME} lists ${businessCount(n)} under ${cat} in ${city}${facts.verified > 0 ? `, ${facts.verified} of them verified` : ""}.`,
+      planSentence(facts.plans),
+      facts.rated.length ? ratedSentence(facts.rated) : facts.names.length ? `Listed first: ${sayList(facts.names)}.` : "",
+      facts.areas.length ? `Listings are spread around ${sayList(facts.areas)}.` : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
     words.length
       ? `Whether you are looking for ${sayList(words)}, compare ratings, opening hours and photos, then call or WhatsApp the business directly.`
       : `Compare ratings, opening hours and photos, then call or WhatsApp the business directly.`,
-  );
+  ];
 
   const faq: LandingCopy["faq"] = [
     {
-      q: `How many ${lc} are listed in ${city}?`,
-      a: `${SITE_NAME} currently lists ${n} ${lc} in ${city}${facts.verified > 0 ? `, and ${facts.verified} of them ${plural(facts.verified, "is", "are")} verified` : ""}.`,
+      q: `How many businesses are listed under ${cat} in ${city}?`,
+      a: `${SITE_NAME} currently lists ${businessCount(n)} under ${cat} in ${city}${facts.verified > 0 ? `, and ${facts.verified} of them ${plural(facts.verified, "is", "are")} verified` : ""}.`,
     },
     {
-      q: `Which are the top-rated ${lc} in ${city}?`,
+      q: `Which are the top-rated businesses under ${cat} in ${city}?`,
       a: facts.rated.length
         ? `${ratedSentence(facts.rated).replace("Top-rated picks include", "The best rated right now are")} Ratings come from customer reviews on each listing.`
         : facts.names.length
@@ -225,17 +240,17 @@ export function comboCopy(o: { category: string; city: string; facts: LandingFac
           : `Ratings appear on each listing as customers review it.`,
     },
     {
-      q: `How can I contact ${lc} in ${city}?`,
+      q: `How can I contact these businesses in ${city}?`,
       a: `Open a listing and tap Call or WhatsApp to reach the business directly. Each listing also shows the address and opening hours.`,
     },
     hasNearMe(keywords)
       ? {
-          q: `Where can I find ${lc} near me in ${city}?`,
-          a: `Open the filter and sort page and choose "Nearest" to see the ${lc} closest to you in and around ${city}.`,
+          q: `Where can I find ${lower(cat)} near me in ${city}?`,
+          a: `Open the filter and sort page and choose "Nearest" to see the businesses closest to you in and around ${city}.`,
         }
       : {
-          q: `Can I filter ${lc} in ${city} by rating or opening hours?`,
-          a: `Yes. On the filter and sort page you can show only verified, 4+ rated or open-now ${lc} in ${city}.`,
+          q: `Can I filter these businesses in ${city} by rating or opening hours?`,
+          a: `Yes. On the filter and sort page you can show only verified, 4+ rated or open-now businesses in ${city}.`,
         },
   ];
   return tidyCopy({ title, description, intro, faq });
@@ -248,7 +263,6 @@ export type CategoryLink = { name: string; slug: string; count: number };
 
 export function categoryCopy(o: { category: string; facts: LandingFacts; cities: CityLink[]; keywords: string[] }): LandingCopy {
   const { category: cat, facts, cities, keywords } = o;
-  const lc = lower(cat);
   const words = wordsOf(keywords);
   const n = facts.count;
   const c = cities.length;
@@ -275,7 +289,7 @@ export function categoryCopy(o: { category: string; facts: LandingFacts; cities:
 
   const description = fitDescription(
     (names) =>
-      `${n} ${lc}${c > 1 ? ` across ${c} cities` : ""}${names.length ? `, mostly in ${sayList(names)}` : ""}. ${CTA}`,
+      `${cat}: ${businessCount(n)}${c > 1 ? ` across ${c} cities` : ""}${names.length ? `, mostly in ${sayList(names)}` : ""}. ${CTA}`,
     topCities,
   );
 
@@ -288,15 +302,15 @@ export function categoryCopy(o: { category: string; facts: LandingFacts; cities:
   ];
 
   const faq: LandingCopy["faq"] = [
-    { q: `How many ${lc} are listed on ${SITE_NAME}?`, a: `${SITE_NAME} currently lists ${n} ${lc}${c > 0 ? ` in ${c} ${plural(c, "city", "cities")}` : ""}${facts.verified > 0 ? `, and ${facts.verified} of the listed ones ${plural(facts.verified, "is", "are")} verified` : ""}.` },
+    { q: `How many businesses are listed under ${cat} on ${SITE_NAME}?`, a: `${SITE_NAME} currently lists ${businessCount(n)} under ${cat}${c > 0 ? ` in ${c} ${plural(c, "city", "cities")}` : ""}${facts.verified > 0 ? `, and ${facts.verified} of the listed ones ${plural(facts.verified, "is", "are")} verified` : ""}.` },
     {
-      q: `In which cities can I find ${lc}?`,
-      a: topCities.length ? `Most ${lc} are listed in ${sayList(topCities)}. Choose a city on this page to see only the ${lc} there.` : `Choose a city on this page to see the ${lc} there.`,
+      q: `In which cities can I find businesses under ${cat}?`,
+      a: topCities.length ? `Most of them are in ${sayList(topCities)}. Choose a city on this page to see only the businesses there.` : `Choose a city on this page to see the businesses there.`,
     },
-    { q: `How can I contact ${lc}?`, a: `Open a listing and tap Call or WhatsApp to reach the business directly.` },
+    { q: `How can I contact a business listed under ${cat}?`, a: `Open a listing and tap Call or WhatsApp to reach the business directly.` },
     hasNearMe(keywords)
-      ? { q: `How do I find ${lc} near me?`, a: `Open the filter and sort page and choose "Nearest" to see the ${lc} closest to you.` }
-      : { q: `Can I filter ${lc} by rating?`, a: `Yes. On the filter and sort page you can show only verified, 4+ rated or open-now ${lc}.` },
+      ? { q: `How do I find ${lower(cat)} near me?`, a: `Open the filter and sort page and choose "Nearest" to see the businesses closest to you.` }
+      : { q: `Can I filter these businesses by rating?`, a: `Yes. On the filter and sort page you can show only verified, 4+ rated or open-now businesses.` },
   ];
   return tidyCopy({ title, description, intro, faq });
 }
@@ -323,7 +337,9 @@ export function cityCopy(o: { city: string; facts: LandingFacts; categories: Cat
 
   const intro = [
     `${SITE_NAME} lists ${n} ${plural(n, "business", "businesses")} in ${city}${k > 0 ? ` across ${k} ${plural(k, "category", "categories")}` : ""}${top.length ? `, including ${sayList(top)}` : ""}.` +
-      (facts.rated.length ? ` ${ratedSentence(facts.rated)}` : ""),
+      (facts.plans.length ? ` ${planSentence(facts.plans)}` : "") +
+      (facts.rated.length ? ` ${ratedSentence(facts.rated)}` : "") +
+      (facts.areas.length ? ` Listings are spread around ${sayList(facts.areas)}.` : ""),
     `Choose a category below to compare ratings, opening hours and photos, then call or WhatsApp the business directly.`,
   ];
 
@@ -366,12 +382,13 @@ export const landingUrl = (path: string) => `${BASE_URL}${path}`;
 
 /**
  * The whole <head> of a landing page: title, description, Open Graph / Twitter, canonical, and the JSON-LD (BreadcrumbList,
- * ItemList of the listed businesses, FAQPage). A page with no business gets noindex and only the breadcrumb.
+ * ItemList of the listed businesses, FAQPage). A page with no business gets noindex and only the breadcrumb; `noindex` also
+ * hides a page that has too few businesses to be worth a search result (seo-thresholds.ts).
  */
-export function landingHead(o: { copy: LandingCopy; path: string; empty: boolean; crumbs: Crumb[]; items: Array<{ name: string; url: string }> }) {
+export function landingHead(o: { copy: LandingCopy; path: string; empty: boolean; noindex?: boolean; crumbs: Crumb[]; items: Array<{ name: string; url: string }> }) {
   const url = landingUrl(o.path);
   return {
-    meta: pageMeta({ title: o.copy.title, description: o.copy.description, url, noindex: o.empty }),
+    meta: pageMeta({ title: o.copy.title, description: o.copy.description, url, noindex: o.empty || o.noindex }),
     links: [{ rel: "canonical", href: url }],
     scripts: [
       ldScript(breadcrumbLd(o.crumbs)),
