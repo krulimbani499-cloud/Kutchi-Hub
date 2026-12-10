@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, isNotFound, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { queryOptions } from "@tanstack/react-query";
 import { getBusinessBySlug } from "@/lib/businesses.functions";
@@ -7,6 +7,7 @@ import { plainPreview } from "@/lib/rich-text";
 import { BASE_URL, NOINDEX_META, SITE_NAME, absoluteUrl, breadcrumbLd, ldScript } from "@/lib/seo";
 import { businessTitle, citySlug, comboPath, openingHoursSpecs } from "@/lib/seo-landing";
 import { publicPhotoPath } from "@/lib/business-photos";
+import { renamedSlug } from "@/lib/renamed-slugs";
 import ogImage from "@/assets/kutchi-hub-og.jpg";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -83,7 +84,9 @@ export const Route = createFileRoute("/business/$slug")({
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: desc },
       { property: "og:image", content: shareImage },
+      { property: "og:image:alt", content: name },
       { name: "twitter:image", content: shareImage },
+      { name: "twitter:image:alt", content: name },
     ];
     const jsonLd: Record<string, unknown> = {
       "@context": "https://schema.org",
@@ -156,8 +159,16 @@ export const Route = createFileRoute("/business/$slug")({
       ],
     };
   },
-  loader: ({ context, params }) =>
-    context.queryClient.ensureQueryData(businessQueryOptions(params.slug)),
+  loader: async ({ context, params, location }) => {
+    try {
+      return await context.queryClient.ensureQueryData(businessQueryOptions(params.slug));
+    } catch (error) {
+      // A listing whose address was renamed: links that were already shared keep working (301, with the query string).
+      const moved = isNotFound(error) ? renamedSlug(params.slug) : null;
+      if (moved) throw redirect({ href: `/business/${moved}${location.searchStr}`, statusCode: 301 });
+      throw error;
+    }
+  },
   component: BusinessPage,
   errorComponent: BusinessError,
   notFoundComponent: BusinessNotFound,

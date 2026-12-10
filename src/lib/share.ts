@@ -18,10 +18,14 @@ export function businessShareUrl(slug: string): string {
   return `${SHARE_ORIGIN}/business/${encodeURIComponent(slug)}`;
 }
 
-/** "<Name> – <category>, <city> | Kutchi Hub par dekhein:" (the link is added by the caller). */
-function intro(b: ShareableBusiness): string {
-  const where = [b.category, b.city].filter(Boolean).join(", ");
-  return `${b.name}${where ? ` – ${where}` : ""} | Kutchi Hub par dekhein:`;
+/**
+ * "<Business name> - <Category> in <City> | Kutchi Hub" (the link goes under it). Always the business name: the contact
+ * person is never part of what is shared.
+ */
+export function shareHeadline(b: ShareableBusiness): string {
+  const category = b.category?.trim();
+  const city = b.city?.trim();
+  return `${b.name.trim()}${category ? ` - ${category}` : ""}${city ? ` in ${city}` : ""} | Kutchi Hub`;
 }
 
 /** The person closed the share sheet: normal, not an error. */
@@ -67,8 +71,9 @@ function openWhatsApp(fullText: string) {
 export async function shareBusiness(b: ShareableBusiness): Promise<boolean> {
   if (typeof window === "undefined") return false;
   const url = businessShareUrl(b.slug);
-  const head = intro(b);
-  const fullText = `${head} ${url}`;
+  const head = shareHeadline(b);
+  const fullText = `${head}
+${url}`;
 
   // 1) Native share sheet in the app. The plugin may be missing in an older installed app: then isPluginAvailable is false.
   try {
