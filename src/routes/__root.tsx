@@ -165,6 +165,8 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
+        {/* Google AdSense: site verification / ownership snippet (public publisher id). No ad units on the site yet. */}
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9506020482044432" crossOrigin="anonymous" />
       </head>
       <body>
         {children}
