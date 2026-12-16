@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Search, Menu, User, LogOut, Heart, Shield, Tag, Info } from "lucide-react";
+import { Search, Menu, User, LogOut, Heart, Shield, Tag, Info, Plane } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth, signOut } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -115,6 +115,13 @@ export function Header({ hideSearch }: { hideSearch?: boolean } = {}) {
               </Button>
             </>
           )}
+          {/* Travel Booking (phones have it in the bottom bar) */}
+          <Button variant="ghost" size="sm" className="hidden sm:inline-flex" asChild>
+            <Link to="/travel" data-header-travel>
+              <Plane className="mr-1 h-4 w-4 text-[#ff6a00]" />
+              {t("nav.travel")}
+            </Link>
+          </Button>
           <Button variant="ghost" size="sm" className="hidden sm:inline-flex" asChild>
             <Link to="/about">{t("nav.about")}</Link>
           </Button>

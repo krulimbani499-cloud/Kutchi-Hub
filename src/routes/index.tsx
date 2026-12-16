@@ -13,13 +13,11 @@ import ogImage from "@/assets/kutchi-hub-og.jpg";
 import { CitySelector } from "@/components/layout/CitySelector";
 import { DownloadAppButton } from "@/components/DownloadAppButton";
 import { CityPushCard } from "@/components/CityPushCard";
+import { TravelBookingsSection } from "@/components/home/TravelBookingsSection";
 
 // Lazy-load below-the-fold sections to speed up initial paint
 const MarketingBanner = lazy(() =>
   import("@/components/home/MarketingBanner").then((m) => ({ default: m.MarketingBanner })),
-);
-const TravelBookingsSection = lazy(() =>
-  import("@/components/home/TravelBookingsSection").then((m) => ({ default: m.TravelBookingsSection })),
 );
 const RecentlyViewed = lazy(() =>
   import("@/components/home/RecentlyViewed").then((m) => ({ default: m.RecentlyViewed })),
@@ -42,7 +40,6 @@ import { HelpSection } from "@/components/home/HelpSection";
 import { DiwaliHome } from "@/components/diwali/DiwaliHome";
 import { BASE_URL, ldScript, breadcrumbLd, organizationLd, websiteLd } from "@/lib/seo";
 import { useT } from "@/lib/i18n";
-import { SHOW_TRAVEL_BOOKINGS } from "@/lib/features";
 
 // `at` = a locality picked inside the city: each row lists the city's businesses nearest to it first.
 const homeQueryOptions = (city?: string, at?: { lat: number; lng: number } | null) =>
@@ -159,6 +156,9 @@ function HomePage() {
 
       {/* Location-aware sponsored banner */}
       <Suspense fallback={null}><MarketingBanner /></Suspense>
+
+      {/* Travel Booking: enquiry page /travel (our team books train / flight / bus / hotel / holiday and calls back). Above the fold on purpose. */}
+      <TravelBookingsSection />
 
       {/* Promo banner + feature tiles row */}
       <ScrollReveal as="section" className="mx-auto w-full max-w-7xl px-4 py-6">
@@ -346,11 +346,6 @@ function HomePage() {
 
       {/* Curated collections */}
       <UpcomingEventsSection />
-
-      {/* Travel bookings (switched off in features.ts: SHOW_TRAVEL_BOOKINGS) */}
-      {SHOW_TRAVEL_BOOKINGS && (
-        <Suspense fallback={null}><ScrollReveal><TravelBookingsSection /></ScrollReveal></Suspense>
-      )}
 
       {/* Top Contributors leaderboard - temporarily hidden */}
       {/* <LeaderboardSection /> */}

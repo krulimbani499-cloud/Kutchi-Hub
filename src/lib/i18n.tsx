@@ -38,6 +38,7 @@ const en: Dict = {
   "nav.saved": "Saved",
   "nav.allBusiness": "All Business",
   "nav.account": "Account",
+  "nav.travel": "Travel",
   "nav.language": "Language",
   // home
   "home.searchTagline": "Search Kutch Kadva Patidar Samaj Businesses near you",
@@ -179,6 +180,7 @@ const gu: Dict = {
   "nav.saved": "સેવ્ડ",
   "nav.allBusiness": "બધા વેપાર",
   "nav.account": "એકાઉન્ટ",
+  "nav.travel": "ટ્રાવેલ",
   "nav.language": "ભાષા",
   "home.searchTagline": "તમારી નજીકના કચ્છ કડવા પાટીદાર સમાજના વ્યવસાયો શોધો",
   "home.downloadApp": "એપ ડાઉનલોડ કરો",
@@ -318,6 +320,7 @@ const hi: Dict = {
   "nav.saved": "सेव्ड",
   "nav.allBusiness": "सभी व्यापार",
   "nav.account": "अकाउंट",
+  "nav.travel": "यात्रा",
   "nav.language": "भाषा",
   "home.searchTagline": "अपने आस-पास कच्छ कडवा पाटीदार समाज के व्यवसाय खोजें",
   "home.downloadApp": "ऐप डाउनलोड करें",

@@ -72,7 +72,8 @@ export function edgeProfileFor(pathname: string): EdgeProfile | null {
   const p = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   if (p === "/" || p === "/categories" || p === "/all-business" || p === "/search" || p === "/events") return "page";
   if (p === "/pricing") return "slow";
-  if (p === "/about" || p === "/privacy") return "static";
+  // The travel enquiry page: the same HTML for everybody (the form is filled in and sent from the browser).
+  if (p === "/about" || p === "/privacy" || p === "/travel") return "static";
   // /business/new is the (logged-in) add-a-business form, not a business page.
   if (p === "/business/new") return null;
   if (/^\/(business|category|city)\/[^/]+$/.test(p)) return "page";

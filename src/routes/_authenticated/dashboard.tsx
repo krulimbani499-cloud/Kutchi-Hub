@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SHOW_SAVED } from "@/lib/features";
-import { Heart, Building2, MapPin, Star, Archive, Flag, Edit, Lock, MessageSquare, Phone, Mail, Inbox, LogOut, Package, Wrench, ChevronDown, ChevronUp, Gift, LayoutDashboard, ShieldCheck } from "lucide-react";
+import { Plane, Heart, Building2, MapPin, Star, Archive, Flag, Edit, Lock, MessageSquare, Phone, Mail, Inbox, LogOut, Package, Wrench, ChevronDown, ChevronUp, Gift, LayoutDashboard, ShieldCheck } from "lucide-react";
 import { EditLockedCard } from "@/components/business/EditLockedCard";
 import { WaitingActivationCard } from "@/components/business/WaitingActivationCard";
 import { CompleteDetailsBanner } from "@/components/business/CompleteDetailsBanner";
@@ -26,6 +26,7 @@ import { useState } from "react";
 import { BusinessFilterBar, NoBusinessMatch, useBusinessFilters } from "@/components/business/BusinessFilterBar";
 import { RewardsCard } from "@/components/gamification/RewardsCard";
 import { ReferralCard } from "@/components/gamification/ReferralCard";
+import { MyTravelEnquiries } from "@/components/travel/MyTravelEnquiries";
 
 const dashboardQueryOptions = queryOptions({
   queryKey: ["dashboard"],
@@ -44,12 +45,15 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       { name: "description", content: "Manage your business listings and claims." },
     ],
   }),
+  // ?tab=travel opens "My travel enquiries" (the link on the travel success screen).
+  validateSearch: (search: Record<string, unknown>): { tab?: "travel" } => (search.tab === "travel" ? { tab: "travel" } : {}),
   loader: ({ context }) => context.queryClient.ensureQueryData(dashboardQueryOptions),
   component: DashboardPage,
 });
 
 function DashboardPage() {
   const { data, refetch } = useSuspenseQuery(dashboardQueryOptions);
+  const { tab: initialTab } = Route.useSearch();
   const { data: enquiries = [], refetch: refetchEnquiries } = useQuery(enquiriesQueryOptions);
   const archiveFn = useServerFn(adminSetBusinessStatus);
   const updateClaimFn = useServerFn(updateClaimStatus);
@@ -126,7 +130,7 @@ It will disappear from the website. Its subscription and payment history are kep
         </div>
       </div>
 
-      <Tabs defaultValue="businesses" className="w-full">
+      <Tabs defaultValue={initialTab ?? "businesses"} className="w-full">
         <TabsList className="mb-6 flex h-auto w-full flex-wrap justify-start gap-1 bg-muted p-1">
           <TabsTrigger value="businesses">
             <Building2 className="mr-1 h-4 w-4" />
@@ -146,6 +150,10 @@ It will disappear from the website. Its subscription and payment history are kep
               Analytics
             </TabsTrigger>
           )}
+          <TabsTrigger value="travel">
+            <Plane className="mr-1 h-4 w-4" />
+            My Travel Enquiries
+          </TabsTrigger>
           <TabsTrigger value="rewards">
             <Gift className="mr-1 h-4 w-4" />
             Rewards & Referrals
@@ -405,6 +413,10 @@ It will disappear from the website. Its subscription and payment history are kep
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="travel">
+          <MyTravelEnquiries />
         </TabsContent>
 
         <TabsContent value="rewards">

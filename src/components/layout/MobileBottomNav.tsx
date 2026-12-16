@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Search, User, LayoutGrid, LayoutList } from "lucide-react";
+import { Home, Search, User, LayoutGrid, LayoutList, Plane } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 
@@ -12,6 +12,7 @@ export function MobileBottomNav() {
     { to: "/", label: t("nav.home"), icon: Home, match: (p: string) => p === "/" },
     { to: "/categories", label: t("nav.categories"), icon: LayoutGrid, match: (p: string) => p.startsWith("/categor") },
     { to: "/search", label: t("nav.searchShort"), icon: Search, match: (p: string) => p.startsWith("/search") },
+    { to: "/travel", label: t("nav.travel"), icon: Plane, match: (p: string) => p.startsWith("/travel") },
     // Saved businesses moved to the heart icon in the header and to the Account page (Dashboard).
     { to: "/all-business", label: t("nav.allBusiness"), icon: LayoutList, match: (p: string) => p.startsWith("/all-business") },
     {
@@ -28,7 +29,7 @@ export function MobileBottomNav() {
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       aria-label="Bottom navigation"
     >
-      <ul className="grid grid-cols-5">
+      <ul className="grid grid-cols-6">
         {items.map((it) => {
           const active = it.match(path);
           const Icon = it.icon;

@@ -31,6 +31,8 @@ import { PlansRevenueOverview } from "@/components/admin/PlansRevenueOverview";
 import { BusinessesAdmin } from "@/components/admin/BusinessesAdmin";
 import { ReviewReportsAdmin } from "@/components/admin/ReviewReportsAdmin";
 import { SearchLeadsManager } from "@/components/admin/SearchLeadsManager";
+import { TRAVEL_NEW_COUNT_KEY, TravelEnquiriesManager } from "@/components/admin/TravelEnquiriesManager";
+import { adminTravelNewCount } from "@/lib/travel.functions";
 import { SHOW_CITY_PUSH, SHOW_SEARCH_LEAD_FORM } from "@/lib/features";
 import { Checkbox } from "@/components/ui/checkbox";
 import { BannerBusinessPicker } from "@/components/admin/BannerBusinessPicker";
@@ -136,6 +138,8 @@ function AdminPage() {
   // "Notify users of this city" is ON for every pending business; the ids listed here had it switched off before approving.
   const [notifyOff, setNotifyOff] = useState<Set<string>>(() => new Set());
   const [tab, setTab] = useState("overview");
+  // The badge on the "Travel enquiries" tab: enquiries nobody has handled yet (checked every minute while the admin page is open).
+  const { data: travelNew = 0 } = useQuery({ queryKey: TRAVEL_NEW_COUNT_KEY, queryFn: () => adminTravelNewCount(), refetchInterval: 60_000, staleTime: 30_000 });
   const [subsPlanFilter, setSubsPlanFilter] = useState<{ planId: string; planName: string } | null>(null);
   // Search for the pending list (name, city, category, slug, phone, business email).
   const [pendingText, setPendingText] = useState("");
@@ -203,6 +207,12 @@ function AdminPage() {
           <TabsTrigger value="plans">Plans</TabsTrigger>
           <TabsTrigger value="adslots">Ad Slots</TabsTrigger>
           <TabsTrigger value="subs">Subscriptions</TabsTrigger>
+          <TabsTrigger value="travel">
+            Travel enquiries
+            {travelNew > 0 && (
+              <Badge className="ml-2 h-5 bg-[#ff6a00] px-1.5 text-xs text-white hover:bg-[#ff6a00]" data-travel-new-badge>{travelNew}</Badge>
+            )}
+          </TabsTrigger>
           {SHOW_SEARCH_LEAD_FORM && <TabsTrigger value="leads">Search leads</TabsTrigger>}
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="audit">Audit Logs</TabsTrigger>
@@ -395,6 +405,9 @@ function AdminPage() {
             <SearchLeadsManager />
           </TabsContent>
         )}
+        <TabsContent value="travel" className="mt-0">
+          <TravelEnquiriesManager />
+        </TabsContent>
         <TabsContent value="notifications" className="mt-0">
           <PushTestCard />
         </TabsContent>

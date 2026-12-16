@@ -31,6 +31,7 @@ import { Route as BusinessSlugRouteImport } from './routes/business.$slug'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as CitySlugRouteImport } from './routes/city.$slug'
 import { Route as PhotoSplatRouteImport } from './routes/photo.$'
+import { Route as TravelIndexRouteImport } from './routes/travel.index'
 import { Route as TravelFlightBookingRouteImport } from './routes/travel.flight-booking'
 import { Route as AuthenticatedBusinessNewRouteImport } from './routes/_authenticated/business.new'
 import { Route as ApiPushDispatchRouteImport } from './routes/api.push.dispatch'
@@ -148,6 +149,11 @@ const PhotoSplatRoute = PhotoSplatRouteImport.update({
   path: '/photo/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TravelIndexRoute = TravelIndexRouteImport.update({
+  id: '/travel/',
+  path: '/travel/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TravelFlightBookingRoute = TravelFlightBookingRouteImport.update({
   id: '/travel/flight-booking',
   path: '/travel/flight-booking',
@@ -211,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/city/$slug': typeof CitySlugRoute
   '/photo/$': typeof PhotoSplatRoute
   '/travel/flight-booking': typeof TravelFlightBookingRoute
+  '/travel/': typeof TravelIndexRoute
   '/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
   '/category/$slug/$city': typeof CategorySlugCityRoute
@@ -241,6 +248,7 @@ export interface FileRoutesByTo {
   '/city/$slug': typeof CitySlugRoute
   '/photo/$': typeof PhotoSplatRoute
   '/travel/flight-booking': typeof TravelFlightBookingRoute
+  '/travel': typeof TravelIndexRoute
   '/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
   '/category/$slug/$city': typeof CategorySlugCityRoute
@@ -273,6 +281,7 @@ export interface FileRoutesById {
   '/city/$slug': typeof CitySlugRoute
   '/photo/$': typeof PhotoSplatRoute
   '/travel/flight-booking': typeof TravelFlightBookingRoute
+  '/travel/': typeof TravelIndexRoute
   '/_authenticated/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
   '/category/$slug_/$city': typeof CategorySlugCityRoute
@@ -305,6 +314,7 @@ export interface FileRouteTypes {
     | '/city/$slug'
     | '/photo/$'
     | '/travel/flight-booking'
+    | '/travel/'
     | '/business/new'
     | '/api/push/dispatch'
     | '/category/$slug/$city'
@@ -335,6 +345,7 @@ export interface FileRouteTypes {
     | '/city/$slug'
     | '/photo/$'
     | '/travel/flight-booking'
+    | '/travel'
     | '/business/new'
     | '/api/push/dispatch'
     | '/category/$slug/$city'
@@ -366,6 +377,7 @@ export interface FileRouteTypes {
     | '/city/$slug'
     | '/photo/$'
     | '/travel/flight-booking'
+    | '/travel/'
     | '/_authenticated/business/new'
     | '/api/push/dispatch'
     | '/category/$slug_/$city'
@@ -394,6 +406,7 @@ export interface RootRouteChildren {
   CitySlugRoute: typeof CitySlugRoute
   PhotoSplatRoute: typeof PhotoSplatRoute
   TravelFlightBookingRoute: typeof TravelFlightBookingRoute
+  TravelIndexRoute: typeof TravelIndexRoute
   ApiPushDispatchRoute: typeof ApiPushDispatchRoute
   CategorySlugCityRoute: typeof CategorySlugCityRoute
   CitySlugCategoryCategoryRoute: typeof CitySlugCategoryCategoryRoute
@@ -555,6 +568,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PhotoSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/travel/': {
+      id: '/travel/'
+      path: '/travel'
+      fullPath: '/travel/'
+      preLoaderRoute: typeof TravelIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/travel/flight-booking': {
       id: '/travel/flight-booking'
       path: '/travel/flight-booking'
@@ -650,6 +670,7 @@ const rootRouteChildren: RootRouteChildren = {
   CitySlugRoute: CitySlugRoute,
   PhotoSplatRoute: PhotoSplatRoute,
   TravelFlightBookingRoute: TravelFlightBookingRoute,
+  TravelIndexRoute: TravelIndexRoute,
   ApiPushDispatchRoute: ApiPushDispatchRoute,
   CategorySlugCityRoute: CategorySlugCityRoute,
   CitySlugCategoryCategoryRoute: CitySlugCategoryCategoryRoute,

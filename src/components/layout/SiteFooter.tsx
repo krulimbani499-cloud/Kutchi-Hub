@@ -51,6 +51,7 @@ export function SiteFooter() {
             <li><Link to="/categories" className="hover:text-primary">{t("footer.allCategories")}</Link></li>
             <li><Link to="/business/new" className="hover:text-primary">{t("nav.listBusiness")}</Link></li>
             <li><Link to="/events" className="hover:text-primary">{t("footer.events")}</Link></li>
+            <li><Link to="/travel" className="hover:text-primary">{t("nav.travel")}</Link></li>
           </ul>
         </div>
 
