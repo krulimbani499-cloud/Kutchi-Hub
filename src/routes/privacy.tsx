@@ -34,7 +34,7 @@ function PrivacyPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
       <h1 className="mb-2 text-2xl font-bold text-foreground">Privacy Policy</h1>
-      <p className="mb-6 text-sm text-muted-foreground">Last updated: October 2026</p>
+      <p className="mb-6 text-sm text-muted-foreground">Last updated: 16 December 2026</p>
       <div className="space-y-6 rounded-2xl border border-border bg-card p-5 text-muted-foreground sm:p-6">
         <section>
           <H2>Who we are</H2>
@@ -84,7 +84,37 @@ function PrivacyPage() {
             We do not sell your data. We use trusted service providers to run the platform: Supabase (database, login
             and file storage, servers in Mumbai, India), Cloudflare (website hosting), Zoho (email), and Google Maps Platform (to
             find places: the text you type in the city search and, only if you allow location access, your location
-            are sent to Google to find your city or town). We may disclose data if required by law.
+            are sent to Google to find your city or town), and Google AdSense (to show ads, see below). We may disclose data if required by law.
+          </p>
+        </section>
+
+        <section>
+          <H2>Advertising (Google AdSense)</H2>
+          <p>
+            Kutchi Hub uses Google AdSense to show ads on the website. Third-party vendors, including Google, use cookies
+            to serve ads based on a user&apos;s prior visits to this website or other websites. Google&apos;s use of
+            advertising cookies enables it and its partners to serve ads based on visits to this and/or other sites on the
+            Internet.
+          </p>
+          <p className="mt-2">
+            You can opt out of personalised advertising in{" "}
+            <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+              Google Ads Settings
+            </a>
+            , and you can learn more at{" "}
+            <a href="https://www.aboutads.info" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+              www.aboutads.info
+            </a>
+            . To see how Google uses information from sites or apps that use its services, read{" "}
+            <a
+              href="https://policies.google.com/technologies/partner-sites"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary underline"
+            >
+              How Google uses information from sites or apps that use our services
+            </a>
+            .
           </p>
         </section>
 
