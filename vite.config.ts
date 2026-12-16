@@ -1,21 +1,40 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - tanstackStart, viteReact, tailwindcss, tsConfigPaths, nitro (build-only using cloudflare as a default target),
-//     componentTagger (dev-only), VITE_* env injection, @ path alias, React/TanStack dedupe,
-//     error logger plugins, and sandbox detection (port/host/strictPort).
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+// Hosting: Cloudflare Workers with Static Assets (wrangler.jsonc). The build is made by the Cloudflare Vite plugin: no Nitro.
+// The Lovable wrapper stays (it adds Tailwind, tsconfig paths, TanStack Start and React, and keeps the Lovable preview working);
+// `nitro: false` switches off its deploy plugin, and the Cloudflare plugin is put FIRST in the plugin list below.
+import { execSync } from "node:child_process";
+import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { loadEnv } from "vite";
 
-export default defineConfig({
-  // The commit being built (Vercel sets the variable), sent as the x-build header of every page (src/server.ts).
-  vite: { define: { __BUILD_ID__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || "local") } },
-  // Run the server functions next to the database (Supabase ap-south-1, Mumbai). On Vercel this is also set in vercel.json;
-  // having it here as well means a future deploy cannot silently fall back to the default region (iad1, ~250 ms per query).
-  // (The config wrapper types only a few nitro options, but passes the whole object on to nitro, hence the cast.)
-  nitro: { vercel: { functions: { regions: ["bom1"] } } } as unknown as { preset?: string },
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
-  },
-});
+/**
+ * The commit being built: the first 7 characters, sent as the x-build header of every page (src/server.ts). The CI variable when
+ * there is one (Cloudflare Workers Builds, GitHub Actions), else git. "-dirty" = built with changes that are not committed.
+ */
+function buildId(): string {
+  const fromCi = process.env.WORKERS_CI_COMMIT_SHA || process.env.GITHUB_SHA || process.env.CF_PAGES_COMMIT_SHA;
+  if (fromCi) return fromCi.slice(0, 7);
+  try {
+    const run = (cmd: string) => execSync(cmd, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+    return run("git rev-parse --short=7 HEAD") + (run("git status --porcelain") ? "-dirty" : "");
+  } catch {
+    return "local";
+  }
+}
+
+/**
+ * Cloudflare Web Analytics token (a public value: it is in the page for everybody). Read at build time from the environment of the
+ * build (a Cloudflare build variable / CI variable) or from .env. Anything that is not a plain token is ignored = no beacon.
+ */
+function analyticsToken(mode: string): string {
+  const token = (process.env.CF_WEB_ANALYTICS_TOKEN || loadEnv(mode, process.cwd(), "").CF_WEB_ANALYTICS_TOKEN || "").trim();
+  return /^[A-Za-z0-9]{16,64}$/.test(token) ? token : "";
+}
+
+const lovable = defineConfig({ nitro: false });
+
+export default async (env: Parameters<typeof lovable>[0]) => {
+  const config = await lovable(env);
+  // Compile-time constants: the build id (x-build header) and the analytics token.
+  config.define = { ...config.define, __BUILD_ID__: JSON.stringify(buildId()), __CF_WA_TOKEN__: JSON.stringify(analyticsToken(env.mode)) };
+  return { ...config, plugins: [cloudflare({ viteEnvironment: { name: "ssr" } }), ...(config.plugins ?? [])] };
+};

@@ -8,10 +8,10 @@ import { adminSendTestPush } from "@/lib/push.functions";
 import { PUSH_EVENT, readStoredPush, type StoredPush } from "@/lib/web-push";
 
 const MESSAGES: Record<string, string> = {
-  not_configured: "Firebase is not set up on the server (the Firebase service-account setting is missing on Vercel).",
+  not_configured: "Firebase is not set up on the server (the Firebase service-account setting is missing on the server).",
   unknown_token: "The server does not know this device. Turn the alerts off and on again on the home page, then try again.",
   dead_token: "This device's token is no longer valid, so it was removed. Turn the alerts on again on the home page, then try again.",
-  refused: "Firebase refused the server key. Check the Firebase service-account setting on Vercel.",
+  refused: "Firebase refused the server key. Check the Firebase service-account setting on the server (Cloudflare secret FIREBASE_SERVICE_ACCOUNT_JSON).",
   busy: "Firebase is busy right now. Try again in a minute.",
   rate_limited: "Too many tests. Wait a minute.",
   failed: "The test notification could not be sent.",

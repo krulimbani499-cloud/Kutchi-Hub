@@ -3,7 +3,7 @@
 // and JSON-LD builders — used across route head() functions.
 import { APP_STORE_URL, INSTAGRAM_URL, PLAY_STORE_URL } from "./contact";
 
-// The canonical host is www: kutchihub.com (no www) redirects here at the Vercel domain level.
+// The canonical host is www: kutchihub.com (no www) redirects here (301, done by the Worker in src/server.ts).
 export const BASE_URL = "https://www.kutchihub.com";
 export const SITE_NAME = "Kutchi Hub";
 

@@ -3,7 +3,7 @@ import type {} from "@tanstack/react-start";
 import { timingSafeEqual } from "node:crypto";
 
 // The sender of the city notifications. A scheduler calls it every ~10 minutes with the header  Authorization: Bearer <CRON_SECRET>
-// (Vercel Cron adds that header by itself when the CRON_SECRET environment variable exists; Supabase pg_cron sends it from
+// (Supabase pg_cron + pg_net sends it from
 // supabase/pending/city-push/04_schedule_pg_cron.sql). Without CRON_SECRET the address answers 503 and does nothing; without the
 // Firebase service account the run does nothing either (see city-push.server.ts). Never cached, never public.
 

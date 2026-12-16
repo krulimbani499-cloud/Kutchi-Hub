@@ -1,7 +1,7 @@
-// ONE place for "how long may PUBLIC data be old" (CPU saving on Vercel). Pure: no server imports, so it can be tested anywhere.
+// ONE place for "how long may PUBLIC data be old" (CPU saving on Cloudflare Workers). Pure: no server imports, so it can be tested anywhere.
 //
 // Two layers keep public pages cheap:
-//   1. the Vercel CDN keeps the HTML of public pages for a short time (Cache-Control: s-maxage + stale-while-revalidate), so
+//   1. the Cloudflare edge cache (src/lib/edge-cache.ts) keeps the HTML of public pages for a short time (Cache-Control: s-maxage + stale-while-revalidate), so
 //      visitors and crawlers are served without running the page code again;
 //   2. each server instance keeps the answers of the heavy public queries in memory (server-cache.ts).
 // Both layers can be old at the same time, so the numbers are chosen so that, added up, a change made by an admin / owner shows up
@@ -72,6 +72,8 @@ export function edgeProfileFor(pathname: string): EdgeProfile | null {
   const p = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   if (p === "/" || p === "/categories" || p === "/all-business" || p === "/search" || p === "/events") return "page";
   if (p === "/pricing") return "slow";
+  // The sitemap (XML, not HTML): it sets its own Cache-Control; the edge cache keeps it only when that says "complete" (s-maxage >= 300).
+  if (p === "/sitemap.xml") return "sitemap";
   // The travel enquiry page: the same HTML for everybody (the form is filled in and sent from the browser).
   if (p === "/about" || p === "/privacy" || p === "/travel") return "static";
   // /business/new is the (logged-in) add-a-business form, not a business page.

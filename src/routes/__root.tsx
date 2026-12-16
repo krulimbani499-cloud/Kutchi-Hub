@@ -30,7 +30,8 @@ import { CityPushSync } from "@/components/CityPushSync";
 import { OfflineScreen } from "@/components/OfflineScreen";
 import { Toaster } from "@/components/ui/sonner";
 import { WelcomeScreen } from "@/components/WelcomeScreen";
-import { Analytics } from "@vercel/analytics/react";
+// Cloudflare Web Analytics token (public, set at build time from CF_WEB_ANALYTICS_TOKEN in vite.config.ts). "" = no analytics.
+declare const __CF_WA_TOKEN__: string;
 import { LanguageProvider } from "@/lib/i18n";
 
 function NotFoundComponent() {
@@ -168,6 +169,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <body>
         {children}
         <Scripts />
+        {__CF_WA_TOKEN__ ? <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: __CF_WA_TOKEN__ })} /> : null}
       </body>
     </html>
   );
@@ -237,7 +239,6 @@ function RootComponent() {
           <OfflineScreen />
           <Toaster position="top-center" />
           <WelcomeScreen />
-          <Analytics />
         </div>
         </ComingSoonGate>
       </LanguageProvider>

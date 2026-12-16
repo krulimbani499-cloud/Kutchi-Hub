@@ -67,7 +67,7 @@ export type UpsertServiceResult = { ok: true; row: Awaited<ReturnType<typeof lis
 
 /**
  * Failures are RETURNED (ok: false + a readable message) instead of thrown, so the reason always reaches the owner's
- * toast. The underlying error is logged on the server (Vercel logs) with ids only - no keys, no stack.
+ * toast. The underlying error is logged on the server (Cloudflare Workers logs) with ids only - no keys, no stack.
  */
 export const upsertBusinessService = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

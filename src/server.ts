@@ -1,20 +1,41 @@
+// The Worker's entry (wrangler.jsonc "main"). Wraps TanStack Start's own handler with what the site needs around it:
+//   1. bare domain -> www (301), the two Lovable proxy rewrites that vercel.json had             (lib/site-routing.ts)
+//   2. a 10 s limit on the server's calls to Supabase                                              (lib/fetch-timeout.ts)
+//   3. the edge cache of the public pages: s-maxage / stale-while-revalidate with the Cache API   (lib/edge-cache.ts, cache-policy.ts)
+//   4. the x-build header, and a plain error page when the page code itself fails.
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { cacheControl, hasAuthCookie, mayEdgeCache } from "./lib/cache-policy";
+import { serveWithEdgeCache, serveWithResponseCache, type CacheLike } from "./lib/edge-cache";
+import { installSupabaseTimeout } from "./lib/fetch-timeout";
+import { apexRedirect, proxyRequest, proxyTarget } from "./lib/site-routing";
 
 /** The commit this server was built from (vite.config.ts). */
 declare const __BUILD_ID__: string;
 
+// Every Supabase call this server makes (also from the generated Supabase files) gets a 10 s limit. SUPABASE_URL is read when a call is
+// made, because the settings are not there yet while the file loads.
+installSupabaseTimeout(() => process.env.SUPABASE_URL);
+
 /**
- * Names the build that MADE a page, in the x-build header. A copy kept by a cache keeps the header it was made with, so an old
+ * Names the build that MADE a page, in the x-build header. A copy kept by the cache keeps the header it was made with, so an old
  * page can be told apart from a new one: curl -sI https://www.kutchihub.com/categories
  */
+const SECURITY_HEADERS: Record<string, string> = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "x-frame-options": "SAMEORIGIN",
+  "permissions-policy": "camera=(self), microphone=(self), geolocation=(self)",
+};
+
 function stampBuild(response: Response): Response {
   if (!(response.headers.get("content-type") ?? "").toLowerCase().includes("text/html")) return response;
   const headers = new Headers(response.headers);
   headers.set("x-build", __BUILD_ID__);
+  // Basic security headers on every HTML page (also the copies the edge cache keeps). No Content-Security-Policy for now.
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
@@ -33,8 +54,8 @@ async function getServerEntry(): Promise<ServerEntry> {
   return serverEntryPromise;
 }
 
-// h3 swallows in-handler throws into a normal 500 Response with body
-// {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
+// A page handler that throws can come back as a normal 500 Response with body {"unhandled":true,"message":"HTTPError"}
+// (try/catch alone never fires for those): swap it for the plain error page.
 async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
@@ -45,17 +66,16 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
     return response;
   }
 
-  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
+  console.error(consumeLastCapturedError() ?? new Error(`SSR error swallowed: ${body}`));
   return new Response(renderErrorPage(), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
   });
 }
 
-// Public pages (home, business, category, city ...) may be kept by the Vercel CDN for a short time, so a visitor or a crawler is
-// served without running the page again. cache-policy.ts decides which addresses and which responses (a whitelist; logged-in
-// pages, dashboard, admin, auth, API and server functions are never cached).
-function withEdgeCache(request: Request, response: Response): Response {
+// Public pages (home, business, category, city ...) get the cache header of their profile (cache-policy.ts); edge-cache.ts then keeps
+// them. A request with a login cookie / Authorization header is never stored for others, whatever the page.
+function withEdgeCacheHeader(request: Request, response: Response): Response {
   let pathname: string;
   try {
     pathname = new URL(request.url).pathname;
@@ -74,7 +94,6 @@ function withEdgeCache(request: Request, response: Response): Response {
     cacheControl: response.headers.get("cache-control"),
   });
   if (!profile) {
-    // A request with a login cookie / Authorization header is never stored for others, whatever the page.
     if ((loggedInCookie || request.headers.has("authorization")) && (response.headers.get("content-type") ?? "").toLowerCase().includes("text/html")) {
       const privateHeaders = new Headers(response.headers);
       privateHeaders.set("cache-control", "private, no-store");
@@ -87,12 +106,33 @@ function withEdgeCache(request: Request, response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+/** The Workers cache of this data centre, or null where there is none (local node, tests). */
+function workersCache(): CacheLike | null {
+  const storage = (globalThis as { caches?: { default?: CacheLike } }).caches;
+  return storage?.default ?? null;
+}
+
+type WorkerContext = { waitUntil: (p: Promise<unknown>) => void; passThroughOnException?: () => void };
+
 export default {
-  async fetch(request: Request, env: unknown, ctx: unknown) {
+  async fetch(request: Request, env: unknown, ctx: WorkerContext) {
     try {
+      const url = new URL(request.url);
+
+      // What vercel.json / the Vercel domain settings did.
+      const redirect = apexRedirect(url);
+      if (redirect) return redirect;
+      const target = proxyTarget(url);
+      if (target) return await proxyRequest(request, target);
+
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return stampBuild(withEdgeCache(request, await normalizeCatastrophicSsrResponse(response)));
+      const produce = async (req: Request) => stampBuild(withEdgeCacheHeader(req, await normalizeCatastrophicSsrResponse(await handler.fetch(req, env, ctx))));
+      const waitUntil = (p: Promise<unknown>) => ctx.waitUntil(p);
+      // Listing pictures keep what their own answer says (a day); pages follow the profiles of cache-policy.ts.
+      if (url.pathname.startsWith("/photo/")) {
+        return await serveWithResponseCache({ request, cache: workersCache(), produce: async (req) => handler.fetch(req, env, ctx), waitUntil });
+      }
+      return await serveWithEdgeCache({ request, cache: workersCache(), buildId: __BUILD_ID__, produce, waitUntil });
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

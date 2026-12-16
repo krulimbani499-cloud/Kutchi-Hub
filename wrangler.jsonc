@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kutchi-hub",
+  // Our own entry (src/server.ts) wraps TanStack's default handler ("@tanstack/react-start/server-entry"): error page, edge cache,
+  // redirects, proxy rewrites and the x-build header live there. Pointing main straight at the default handler would drop all of them.
+  "main": "src/server.ts",
+  // Yesterday on purpose: the local Workers runtime that ships with wrangler / the Vite plugin only knows dates up to the day before
+  // its release, and "npm run dev" refuses to start with a newer date. The behaviour is the same; raise it when you update wrangler.
+  "compatibility_date": "2026-12-15",
+  // Why nodejs_compat: the server reads its settings from process.env (also inside generated Supabase files that must not be edited),
+  // and uses Buffer and node:crypto (timingSafeEqual, createHash, createSign). Without it none of that exists on Workers.
+  // Why fetch_redirect_error: the /photo proxy fetches storage with redirect: "error" (a signed URL must never be bounced elsewhere);
+  // Workers only accept that value with this flag.
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
+  "observability": { "enabled": true },
+  // Smart Placement: Cloudflare runs the Worker near the database (Supabase is in Mumbai) when most of its time is spent waiting for it.
+  "placement": { "mode": "smart" }
+  // No "routes" / custom domains here on purpose: a deploy only goes to https://kutchi-hub.<your-subdomain>.workers.dev.
+  // The secrets are NOT here: see docs/cloudflare-secrets.md.
+}
