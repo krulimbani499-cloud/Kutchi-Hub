@@ -21,7 +21,7 @@ import {
   adminGetStats,
 } from "@/lib/businesses.functions";
 import { adminListReports, adminUpdateReport } from "@/lib/reports.functions";
-import { getDashboard } from "@/lib/businesses.functions";
+import { getIsAdmin } from "@/lib/businesses.functions";
 import { EventsManager } from "@/components/admin/EventsManager";
 import { PlansManager } from "@/components/admin/PlansManager";
 import { AdSlotsManager } from "@/components/admin/AdSlotsManager";
@@ -116,8 +116,8 @@ export const Route = createFileRoute("/_authenticated/admin")({
     ],
   }),
   loader: async ({ context }) => {
-    const dash = await getDashboard();
-    if (!dash.isAdmin) throw redirect({ to: "/dashboard" });
+    const { isAdmin } = await getIsAdmin();
+    if (!isAdmin) throw redirect({ to: "/dashboard" });
     await Promise.all([
       context.queryClient.ensureQueryData(pendingQueryOptions),
       context.queryClient.ensureQueryData(categoriesAdminQueryOptions),

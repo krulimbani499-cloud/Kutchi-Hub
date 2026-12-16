@@ -1965,6 +1965,14 @@ export const submitClaim = createServerFn({ method: "POST" })
     return { success: true };
   });
 
+/** Just "is the signed-in user an admin?": one quick call for the /admin gate (getDashboard does much more). */
+export const getIsAdmin = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    return { isAdmin: isAdmin === true };
+  });
+
 export const getDashboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -2026,7 +2034,8 @@ export const getDashboard = createServerFn({ method: "GET" })
     const quickIds = (businesses ?? [])
       .filter((b) => (b as unknown as Quick).quick_lead === true)
       .map((b) => (b as unknown as { id: string }).id);
-    if (quickIds.length > 0) {
+    // Owner view only: the results are used for `!isAdmin` alone, so admins (hundreds of quick leads) skip these lookups.
+    if (!isAdmin && quickIds.length > 0) {
       await Promise.all(
         quickIds.map(async (id) => {
           const { data: active, error: activeError } = await supabase.rpc("business_has_active_plan" as never, { _business_id: id } as never);
