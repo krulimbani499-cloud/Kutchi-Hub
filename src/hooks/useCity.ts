@@ -96,6 +96,12 @@ export function useCity() {
     // Auto-detect once per browser if no choice is stored yet ("All locations" counts as a choice).
     if (!read() && !window.localStorage.getItem(AUTO_TRIED_KEY)) {
       window.localStorage.setItem(AUTO_TRIED_KEY, "1");
+      // No location (denied, timed out, not found, outside India): remember "All locations", unless the person chose something meanwhile.
+      const fallBackToAll = () => {
+        if (read()) return;
+        store(ALL_LOCATIONS, null);
+        window.dispatchEvent(new Event(EVT));
+      };
       (async () => {
         try {
           const loc = await getCurrentLocation();
@@ -103,13 +109,16 @@ export function useCity() {
           // The cities that have businesses decide whether a locality (Naroda) is shown as its parent city (Ahmedabad).
           const businessCities = await getBusinessCities().catch(() => []);
           const resolved = resolveDetectedPlace(place, INDIAN_CITIES, businessCities.map((c) => c.city));
-          if (!resolved) return;
+          if (!resolved) {
+            fallBackToAll();
+            return;
+          }
           // The person may have picked something (e.g. All locations) while the location was being found.
           if (read()) return;
           store(resolved.city, { lat: loc.latitude, lng: loc.longitude }, resolved.area);
           window.dispatchEvent(new Event(EVT));
         } catch {
-          // silently ignore — user can pick manually
+          fallBackToAll();
         }
       })();
     }
@@ -120,7 +129,8 @@ export function useCity() {
     };
   }, []);
 
-  const allLocations = stored === ALL_LOCATIONS;
+  // Nothing stored (once read) counts as "All locations": no location was allowed or found, and no city was picked.
+  const allLocations = stored === ALL_LOCATIONS || (loaded && stored === null);
   // A real city, or null for "All locations" and "nothing chosen": every consumer treats both as "no city filter".
   const city = allLocations ? null : stored;
 
