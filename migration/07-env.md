@@ -29,7 +29,7 @@ is what you restore during a rollback:
 
 ```
 VITE_SUPABASE_URL=https://c--c1f966f3-d13d-46a0-bcb5-dd6d6ce8492b-prod.lovable.cloud
-VITE_SUPABASE_PUBLISHABLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBva2J6c3N1bGloZmR3YmVscXdrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI4NzYxODUsImV4cCI6MjA5ODQ1MjE4NX0.cavWuICsB7qSYjA80QAxJLqAETRUtQpAxyTJwLGRIWE
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 VITE_SUPABASE_PROJECT_ID=pokbzssulihfdwbelqwk
 ```
 
