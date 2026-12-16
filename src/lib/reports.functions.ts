@@ -26,17 +26,16 @@ export const adminListReports = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const supabase = context.supabase;
-    const { data: isAdmin } = await supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
+    // The admin check and the list run at the same time (one round trip less); nothing is returned unless the check passes.
+    const [{ data: isAdmin }, { data, error }] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      supabase
+        .from("reports")
+        .select("id, entity_type, entity_id, reason, details, status, admin_notes, reporter_id, created_at")
+        .order("created_at", { ascending: false })
+        .limit(200),
+    ]);
     if (!isAdmin) throw new Error("Unauthorized");
-
-    const { data, error } = await supabase
-      .from("reports")
-      .select("id, entity_type, entity_id, reason, details, status, admin_notes, reporter_id, created_at")
-      .order("created_at", { ascending: false })
-      .limit(200);
     if (error) throw new Error(error.message);
     return data ?? [];
   });

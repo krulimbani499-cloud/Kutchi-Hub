@@ -2,7 +2,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { queryOptions } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import {
   listPendingBusinesses,
   reviewBusinessSubmission,
@@ -21,6 +21,7 @@ import {
   adminGetStats,
 } from "@/lib/businesses.functions";
 import { adminListReports, adminUpdateReport } from "@/lib/reports.functions";
+import { adminPlanOverview } from "@/lib/plans.functions";
 import { getIsAdmin } from "@/lib/businesses.functions";
 import { EventsManager } from "@/components/admin/EventsManager";
 import { PlansManager } from "@/components/admin/PlansManager";
@@ -107,6 +108,36 @@ const reportsQueryOptions = queryOptions({
   queryFn: () => adminListReports(),
 });
 
+// Same key as the Overview cards (PlansRevenueOverview) use, so the loader's prefetch is reused by them.
+const planOverviewQueryOptions = queryOptions({
+  queryKey: ["admin", "plan-overview"],
+  queryFn: () => adminPlanOverview(),
+});
+
+/** Shown in a tab while its data is still loading (the rest of the page is already usable). */
+function TabLoading() {
+  return (
+    <Card>
+      <CardContent className="flex items-center justify-center py-12 text-muted-foreground" role="status" aria-label="Loading">
+        <Loader2 className="h-6 w-6 animate-spin" />
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Shown at once while the admin check and the Overview numbers load: the page header and a spinner. */
+function AdminPending() {
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-8">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-foreground">Admin Panel</h1>
+        <p className="text-sm text-muted-foreground">Manage submissions, catalog, ads and security events.</p>
+      </div>
+      <TabLoading />
+    </div>
+  );
+}
+
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
@@ -116,23 +147,36 @@ export const Route = createFileRoute("/_authenticated/admin")({
     ],
   }),
   loader: async ({ context }) => {
-    const { isAdmin } = await getIsAdmin();
+    const queryClient = context.queryClient;
+    // Everything starts at once. Only the admin check and the Overview numbers are waited for; the other tabs fill in
+    // by themselves (prefetchQuery never throws, and a tab that is opened early simply shows its spinner until it is ready).
+    const adminCheck = getIsAdmin();
+    const stats = queryClient.ensureQueryData(statsQueryOptions);
+    stats.catch(() => {}); // a non-admin's rejected stats must not become an unhandled rejection before the redirect below
+    void queryClient.prefetchQuery(pendingQueryOptions);
+    void queryClient.prefetchQuery(categoriesAdminQueryOptions);
+    void queryClient.prefetchQuery(bannersAdminQueryOptions);
+    void queryClient.prefetchQuery(verifyAdminQueryOptions);
+    void queryClient.prefetchQuery(auditLogsQueryOptions);
+    void queryClient.prefetchQuery(reportsQueryOptions);
+    void queryClient.prefetchQuery(planOverviewQueryOptions);
+    const { isAdmin } = await adminCheck;
     if (!isAdmin) throw redirect({ to: "/dashboard" });
-    await Promise.all([
-      context.queryClient.ensureQueryData(pendingQueryOptions),
-      context.queryClient.ensureQueryData(categoriesAdminQueryOptions),
-      context.queryClient.ensureQueryData(bannersAdminQueryOptions),
-      context.queryClient.ensureQueryData(verifyAdminQueryOptions),
-      context.queryClient.ensureQueryData(auditLogsQueryOptions),
-      context.queryClient.ensureQueryData(statsQueryOptions),
-      context.queryClient.ensureQueryData(reportsQueryOptions),
-    ]);
+    await stats;
   },
+  // Show the page header and a spinner straight away instead of a blank screen.
+  pendingMs: 0,
+  pendingMinMs: 0,
+  pendingComponent: AdminPending,
   component: AdminPage,
 });
 
 function AdminPage() {
-  const { data: pending, refetch } = useSuspenseQuery(pendingQueryOptions);
+  // The pending list loads in the background (the Overview tab does not need it); until then the counts come from the stats.
+  const { data: pendingData, refetch } = useQuery(pendingQueryOptions);
+  const pending = pendingData ?? [];
+  const { data: stats } = useQuery(statsQueryOptions);
+  const pendingCount = pendingData ? pendingData.length : (stats?.pendingBusinesses ?? 0);
   const reviewFn = useServerFn(reviewBusinessSubmission);
   const [busyId, setBusyId] = useState<string | null>(null);
   // "Notify users of this city" is ON for every pending business; the ids listed here had it switched off before approving.
@@ -178,7 +222,7 @@ function AdminPage() {
           <h1 className="text-2xl font-bold text-foreground">Admin Panel</h1>
           <p className="text-sm text-muted-foreground">Manage submissions, catalog, ads and security events.</p>
         </div>
-        <Badge variant="secondary">{pending.length} pending</Badge>
+        <Badge variant="secondary">{pendingCount} pending</Badge>
       </div>
 
       <Tabs
@@ -193,8 +237,8 @@ function AdminPage() {
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="pending">
             Pending Reviews
-            {pending.length > 0 && (
-              <Badge variant="secondary" className="ml-2 h-5 px-1.5 text-xs">{pending.length}</Badge>
+            {pendingCount > 0 && (
+              <Badge variant="secondary" className="ml-2 h-5 px-1.5 text-xs">{pendingCount}</Badge>
             )}
           </TabsTrigger>
           <TabsTrigger value="verify">Verify Businesses</TabsTrigger>
@@ -226,11 +270,15 @@ function AdminPage() {
             }}
             onOpenPending={() => setTab("pending")}
           />
-          <OverviewAdmin />
+          <Suspense fallback={<TabLoading />}>
+            <OverviewAdmin />
+          </Suspense>
         </TabsContent>
 
         <TabsContent value="pending" className="mt-0">
-          {pending.length === 0 ? (
+          {!pendingData ? (
+            <TabLoading />
+          ) : pending.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
             No pending submissions. All caught up!
@@ -371,19 +419,27 @@ function AdminPage() {
         </TabsContent>
 
         <TabsContent value="verify" className="mt-0">
-          <VerifyBusinessesAdmin />
+          <Suspense fallback={<TabLoading />}>
+            <VerifyBusinessesAdmin />
+          </Suspense>
         </TabsContent>
         <TabsContent value="businesses" className="mt-0">
           <BusinessesAdmin />
         </TabsContent>
         <TabsContent value="categories" className="mt-0">
-          <CategoriesAdmin />
+          <Suspense fallback={<TabLoading />}>
+            <CategoriesAdmin />
+          </Suspense>
         </TabsContent>
         <TabsContent value="banners" className="mt-0">
-          <BannersAdmin />
+          <Suspense fallback={<TabLoading />}>
+            <BannersAdmin />
+          </Suspense>
         </TabsContent>
         <TabsContent value="reports" className="mt-0">
-          <ReportsAdmin />
+          <Suspense fallback={<TabLoading />}>
+            <ReportsAdmin />
+          </Suspense>
         </TabsContent>
         <TabsContent value="review-reports" className="mt-0">
           <ReviewReportsAdmin />
@@ -412,7 +468,9 @@ function AdminPage() {
           <PushTestCard />
         </TabsContent>
         <TabsContent value="audit" className="mt-0">
-          <AuditLogsAdmin />
+          <Suspense fallback={<TabLoading />}>
+            <AuditLogsAdmin />
+          </Suspense>
         </TabsContent>
       </Tabs>
     </div>

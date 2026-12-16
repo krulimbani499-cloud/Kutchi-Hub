@@ -1034,12 +1034,17 @@ const friendlyBannerError = (error: { code?: string; message: string }) =>
 export const adminListBannerAds = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
-    const { data, error } = await context.supabase
-      .from("banner_ads")
-      .select("*, business:business_id(name, city, slug)")
-      .order("city", { ascending: true })
-      .order("priority", { ascending: false });
+    // The admin check and the list run at the same time (one round trip less); nothing is returned unless the check passes.
+    const [{ data: isAdmin, error: adminError }, { data, error }] = await Promise.all([
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      context.supabase
+        .from("banner_ads")
+        .select("*, business:business_id(name, city, slug)")
+        .order("city", { ascending: true })
+        .order("priority", { ascending: false }),
+    ]);
+    if (adminError) throw new Error(adminError.message);
+    if (!isAdmin) throw new Error("Unauthorized");
     if (error) throw new Error(error.message);
     // A banner shows in "All locations" when it is a homepage banner that is live now and its business has an ACTIVE Enterprise
     // plan (the same check the visitor query uses). If the plan cannot be checked, none is flagged.
@@ -1735,18 +1740,30 @@ export const listPendingBusinesses = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const supabase = context.supabase;
-    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (!isAdmin) throw new Error("Unauthorized");
 
     const base =
       "id, name, slug, description, address, city, state, phone, phone_secondary, email, website, featured_image, status, created_at, owner_id, category_id, categories:category_id(name, slug)";
     const query = (cols: string) => supabase.from("businesses").select(cols).eq("status", "pending").order("created_at", { ascending: false });
     // contact_name / quick_lead exist once the quick-listing SQL has run; until then the list works as before.
-    let res = await query(`${base}, contact_name, quick_lead`);
-    if (res.error && isMissingColumnError(res.error)) res = await query(base);
-    if (res.error) throw new Error(res.error.message);
-    const rows = (res.data ?? []) as unknown as Array<Record<string, unknown> & { id: string }>;
-    const photos = await photoCountsFor(supabase, rows.map((b) => b.id));
+    const loadRows = async () => {
+      let res = await query(`${base}, contact_name, quick_lead`);
+      if (res.error && isMissingColumnError(res.error)) res = await query(base);
+      if (res.error) throw new Error(res.error.message);
+      const found = (res.data ?? []) as unknown as Array<Record<string, unknown> & { id: string }>;
+      return { found, photos: await photoCountsFor(supabase, found.map((b) => b.id)) };
+    };
+    // The admin check and the list run at the same time (one round trip less); nothing is returned unless the check passes.
+    // (A failed list is held back until the check is known, so a non-admin always gets "Unauthorized".)
+    const [{ data: isAdmin }, loaded] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      loadRows().then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error }),
+      ),
+    ]);
+    if (!isAdmin) throw new Error("Unauthorized");
+    if ("error" in loaded) throw loaded.error;
+    const { found: rows, photos } = loaded.value;
     return rows.map((b) => {
       const photoCount = photos.get(b.id) ?? 0;
       return {
@@ -1816,16 +1833,18 @@ export const adminListPublishedBusinesses = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const supabase = context.supabase;
-    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    // The admin check and the list run at the same time (one round trip less); nothing is returned unless the check passes.
+    const [{ data: isAdmin }, { data, error }] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      supabase
+        .from("businesses")
+        .select("id, name, slug, city, phone, phone_secondary, email, verified, created_at, categories:category_id(name)")
+        .eq("status", "published")
+        .order("verified", { ascending: true })
+        .order("created_at", { ascending: false })
+        .limit(200),
+    ]);
     if (!isAdmin) throw new Error("Unauthorized");
-
-    const { data, error } = await supabase
-      .from("businesses")
-      .select("id, name, slug, city, phone, phone_secondary, email, verified, created_at, categories:category_id(name)")
-      .eq("status", "published")
-      .order("verified", { ascending: true })
-      .order("created_at", { ascending: false })
-      .limit(200);
     if (error) throw new Error(error.message);
     return (data ?? []).map((b) => ({
       id: b.id,
@@ -1864,14 +1883,16 @@ export const adminListAuditLogs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const supabase = context.supabase;
-    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    // The admin check and the list run at the same time (one round trip less); nothing is returned unless the check passes.
+    const [{ data: isAdmin }, { data, error }] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      supabase
+        .from("audit_logs")
+        .select("id, event_type, actor_id, target_user_id, details, created_at")
+        .order("created_at", { ascending: false })
+        .limit(200),
+    ]);
     if (!isAdmin) throw new Error("Unauthorized");
-
-    const { data, error } = await supabase
-      .from("audit_logs")
-      .select("id, event_type, actor_id, target_user_id, details, created_at")
-      .order("created_at", { ascending: false })
-      .limit(200);
     if (error) throw new Error(error.message);
     return (data ?? []).map((row) => ({
       id: row.id,
@@ -1887,10 +1908,10 @@ export const adminGetStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const supabase = context.supabase;
-    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (!isAdmin) throw new Error("Unauthorized");
 
+    // The admin check runs together with the counts (one round trip less); nothing is returned unless it passes.
     const [
+      { data: isAdmin },
       { count: totalBusinesses },
       { count: publishedBusinesses },
       { count: pendingBusinesses },
@@ -1901,6 +1922,7 @@ export const adminGetStats = createServerFn({ method: "GET" })
       { count: activeBanners },
       { count: totalRoles },
     ] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
       supabase.from("businesses").select("id", { count: "exact", head: true }),
       supabase.from("businesses").select("id", { count: "exact", head: true }).eq("status", "published"),
       supabase.from("businesses").select("id", { count: "exact", head: true }).eq("status", "pending"),
@@ -1911,6 +1933,7 @@ export const adminGetStats = createServerFn({ method: "GET" })
       supabase.from("banner_ads").select("id", { count: "exact", head: true }).eq("active", true),
       supabase.from("user_roles").select("id", { count: "exact", head: true }),
     ]);
+    if (!isAdmin) throw new Error("Unauthorized");
 
     return {
       totalBusinesses: totalBusinesses ?? 0,
