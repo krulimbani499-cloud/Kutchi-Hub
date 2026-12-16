@@ -2,16 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, queryOptions } from "@tanstack/react-query";
 import { listActivePlans, listAdSlots } from "@/lib/plans.functions";
 import { PlanCard } from "@/components/pricing/PlanCard";
+import { DigitalMarketingCard } from "@/components/pricing/DigitalMarketingCard";
 import { ContactToActivate } from "@/components/ContactToActivate";
-import { planPeriodMonths } from "@/lib/subscription-utils";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { BASE_URL } from "@/lib/seo";
 import { SHOW_PUBLIC_PRICING } from "@/lib/features";
 import { usePricingVisible } from "@/hooks/usePricingVisible";
 import { useIsIosApp } from "@/hooks/useIsIosApp";
-import { CONTACT_EMAIL, CONTACT_WHATSAPP, CONTACT_PHONE } from "@/lib/contact";
-import { Phone, MessageCircle, Mail, Megaphone } from "lucide-react";
+import { CONTACT_WHATSAPP, CONTACT_PHONE } from "@/lib/contact";
+import { telHref } from "@/lib/phone";
+import { Megaphone } from "lucide-react";
 
 const plansQueryOptions = queryOptions({
   queryKey: ["public-plans"],
@@ -27,7 +26,7 @@ export const Route = createFileRoute("/pricing")({
     meta: SHOW_PUBLIC_PRICING
       ? [
           { title: "Pricing — Grow your business on Kutchi Hub" },
-          { name: "description", content: "Simple, transparent pricing for Kutchi businesses. Choose Free, Silver, Gold or Platinum plans and get more customers on Kutchi Hub." },
+          { name: "description", content: "Simple, transparent pricing for Kutchi businesses. Choose Silver, Gold, Platinum, Diamond (All India) or Enterprise and get more customers on Kutchi Hub." },
           { property: "og:title", content: "Pricing — Kutchi Hub" },
           { property: "og:description", content: "Simple, transparent pricing for Kutchi businesses." },
           { property: "og:url", content: `${BASE_URL}/pricing` },
@@ -96,116 +95,131 @@ function PricingContact() {
   );
 }
 
+/** Diamond and Enterprise sit in the second row whatever their tier_order; every other plan is in the first row. */
+const SECOND_ROW = ["diamond", "enterprise"];
+
 function PricingPlans() {
   const { data: plans = [], isLoading } = useQuery(plansQueryOptions);
   const { data: adSlots = [] } = useQuery(adSlotsQueryOptions);
-  const cycle = "yearly" as const;
 
-  const contactHref = `https://wa.me/${CONTACT_WHATSAPP}?text=${encodeURIComponent("Hi, I'd like to upgrade my Kutchi Hub listing.")}`;
-
-  const handleSelect = (planName: string, isFree: boolean) => {
-    if (isFree) return; // Link handles this
+  const handleSelect = (planName: string) => {
     window.open(
       `https://wa.me/${CONTACT_WHATSAPP}?text=${encodeURIComponent(`Hi, I want to upgrade to the ${planName} plan on Kutchi Hub.`)}`,
       "_blank",
     );
   };
 
-  if (isLoading) {
-    return (
-      <div className="mx-auto max-w-6xl px-4 py-12">
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-80 animate-pulse rounded-xl bg-muted" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  const firstRow = plans.filter((p) => !SECOND_ROW.includes(p.slug)).sort((a, b) => a.tier_order - b.tier_order);
+  const diamond = plans.find((p) => p.slug === "diamond");
+  const enterprise = plans.find((p) => p.slug === "enterprise");
+  // The number in the corner of each card ("01", "02", ...), in the order the cards are shown.
+  const ordered = [...firstRow, ...(diamond ? [diamond] : []), ...(enterprise ? [enterprise] : [])];
+  const numberOf = (id: string) => ordered.findIndex((p) => p.id === id) + 1;
+
+  const card = (p: (typeof plans)[number]) => {
+    const isFree = Number(p.price_yearly) === 0;
+    if (isFree) {
+      // The free plan has no price to pay: the card leads to the listing form.
+      return (
+        <Link key={p.id} to="/business/new" className="block h-full">
+          <PlanCard plan={p} number={numberOf(p.id)} />
+        </Link>
+      );
+    }
+    return <PlanCard key={p.id} plan={p} number={numberOf(p.id)} onSelect={() => handleSelect(p.name)} />;
+  };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12" data-pricing-plans>
-      <div className="text-center">
-        <h1 className="text-3xl font-bold text-foreground sm:text-4xl">Grow your business on Kutchi Hub</h1>
-        <p className="mt-3 text-lg text-muted-foreground">
-          Choose a plan that fits your business. Cancel anytime.
-        </p>
-
-        <p className="mt-4 text-sm font-medium text-[#ff6a00]">
-          {plans.every((p) => planPeriodMonths(p) === 12)
-            ? "All plans are billed yearly"
-            : "One payment covers the whole period shown on each plan"}
-        </p>
+    <div className="relative isolate overflow-hidden bg-[#fffaf6]" data-pricing-plans>
+      {/* Background: three big blurred colour blobs and a faint 60px grid that fades out at the edges. CSS only. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute -right-24 -top-24 h-[28rem] w-[28rem] rounded-full bg-[#ff6a00]/30 blur-3xl" />
+        <div className="absolute -left-32 top-1/3 h-[24rem] w-[24rem] rounded-full bg-[#e5202a]/[0.18] blur-3xl" />
+        <div className="absolute -bottom-24 right-1/4 h-[26rem] w-[26rem] rounded-full bg-[#ffc41a]/30 blur-3xl" />
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage:
+              "linear-gradient(rgba(31,23,20,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(31,23,20,.05) 1px, transparent 1px)",
+            backgroundSize: "60px 60px",
+            maskImage: "radial-gradient(ellipse 80% 70% at 50% 45%, #000 40%, transparent 100%)",
+            WebkitMaskImage: "radial-gradient(ellipse 80% 70% at 50% 45%, #000 40%, transparent 100%)",
+          }}
+        />
       </div>
 
-      <div className="mx-auto mt-10 grid max-w-6xl gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-4">
-        {plans.map((p) => {
-          const isFree = Number(p.price_yearly) === 0;
-          if (isFree) {
-            return (
-              <div key={p.id}>
-                <Link to="/business/new" className="block">
-                  <PlanCard plan={p} cycle={cycle} />
-                </Link>
-              </div>
-            );
-          }
-          return <PlanCard key={p.id} plan={p} cycle={cycle} onSelect={() => handleSelect(p.name, false)} />;
-        })}
-      </div>
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:py-16">
+        <div className="text-center">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#ff6a00]/35 bg-white/70 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.18em] text-[#ff6a00]">
+            <span aria-hidden>•</span> Packages
+          </span>
+          <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-[#1f1714] sm:text-5xl">
+            Grow your business with the right{" "}
+            <em className="bg-gradient-to-r from-[#e5202a] via-[#ff6a00] to-[#ffc41a] bg-clip-text pr-1 italic text-transparent">plan</em>
+          </h1>
+          <p className="mx-auto mt-4 max-w-2xl text-base text-[#1f1714]/65 sm:text-lg">
+            Verified listing, more customers and promotion, for every size of business
+          </p>
+        </div>
 
-      {adSlots.length > 0 && (
-        <div className="mt-16">
-          <div className="text-center">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#ff6a00]/10 px-4 py-1.5 text-sm font-medium text-[#ff6a00]">
-              <Megaphone className="h-4 w-4" /> Advertise with us
-            </div>
-            <h2 className="mt-3 text-2xl font-bold text-foreground sm:text-3xl">Reach thousands of Kutchi customers</h2>
-            <p className="mt-2 text-muted-foreground">Sponsor banner slots, category pages, events, and popular searches.</p>
+        {isLoading ? (
+          <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-96 animate-pulse rounded-3xl bg-white/60" />
+            ))}
           </div>
+        ) : (
+          <div className="mt-12 space-y-8">
+            {/* Row 1: Silver, Gold, Platinum */}
+            {firstRow.length > 0 && <div className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-3">{firstRow.map(card)}</div>}
 
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {adSlots.map((slot) => (
-              <Card key={slot.id} className="border-border">
-                <CardContent className="p-5">
-                  <h3 className="font-semibold text-foreground">{slot.name}</h3>
-                  {slot.description && <p className="mt-1 text-sm text-muted-foreground">{slot.description}</p>}
+            {/* Row 2: Diamond (wide) and Enterprise. Without Diamond, Enterprise is one normal-width card. */}
+            {(diamond || enterprise) && (
+              <div className={`grid grid-cols-1 items-stretch gap-5 ${diamond && enterprise ? "lg:grid-cols-[1.55fr_1fr]" : "md:grid-cols-3"}`}>
+                {diamond && card(diamond)}
+                {enterprise && card(enterprise)}
+              </div>
+            )}
+
+            {/* Row 3: Digital Marketing (not a plan row: no price) */}
+            <DigitalMarketingCard number={ordered.length + 1} />
+          </div>
+        )}
+
+        {adSlots.length > 0 && (
+          <div className="mt-16">
+            <div className="text-center">
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#ff6a00]/10 px-4 py-1.5 text-sm font-medium text-[#ff6a00]">
+                <Megaphone className="h-4 w-4" /> Advertise with us
+              </div>
+              <h2 className="mt-3 text-2xl font-bold text-[#1f1714] sm:text-3xl">Reach thousands of Kutchi customers</h2>
+              <p className="mt-2 text-[#1f1714]/65">Sponsor banner slots, category pages, events, and popular searches.</p>
+            </div>
+
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {adSlots.map((slot) => (
+                <div key={slot.id} className="rounded-3xl border border-white/90 bg-white/60 p-5 shadow-[0_12px_40px_-14px_rgba(140,70,20,0.22)] backdrop-blur-xl">
+                  <h3 className="font-semibold text-[#1f1714]">{slot.name}</h3>
+                  {slot.description && <p className="mt-1 text-sm text-[#1f1714]/60">{slot.description}</p>}
                   <div className="mt-4 space-y-1">
                     <div className="text-lg font-bold text-[#ff6a00]">
                       ₹{Number(slot.price_monthly).toLocaleString("en-IN")}
-                      <span className="ml-1 text-xs font-normal text-muted-foreground">/ month</span>
+                      <span className="ml-1 text-xs font-normal text-[#1f1714]/55">/ month</span>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      or ₹{Number(slot.price_yearly).toLocaleString("en-IN")} / year
-                    </div>
+                    <div className="text-xs text-[#1f1714]/55">or ₹{Number(slot.price_yearly).toLocaleString("en-IN")} / year</div>
                   </div>
-                </CardContent>
-              </Card>
-            ))}
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <div className="mt-16 rounded-2xl border border-border bg-card p-8 text-center">
-        <h2 className="text-2xl font-bold text-foreground">Need help choosing?</h2>
-        <p className="mt-2 text-muted-foreground">Talk to us — we'll help pick the right plan for your business.</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Button asChild className="bg-[#25D366] text-white hover:bg-[#1ea855]">
-            <a href={contactHref} target="_blank" rel="noreferrer">
-              <MessageCircle className="mr-1.5 h-4 w-4" /> WhatsApp
-            </a>
-          </Button>
-          <Button asChild variant="outline">
-            <a href={`tel:${CONTACT_PHONE.replace(/\s/g, "")}`}>
-              <Phone className="mr-1.5 h-4 w-4" /> {CONTACT_PHONE}
-            </a>
-          </Button>
-          <Button asChild variant="outline">
-            <a href={`mailto:${CONTACT_EMAIL}`}>
-              <Mail className="mr-1.5 h-4 w-4" /> {CONTACT_EMAIL}
-            </a>
-          </Button>
-        </div>
+        <p className="mt-12 text-center text-sm text-[#1f1714]/60">
+          Prices are for the full term shown · Call / WhatsApp{" "}
+          <a href={telHref(CONTACT_PHONE)} className="font-semibold text-[#ff6a00] hover:underline">
+            {CONTACT_PHONE}
+          </a>
+        </p>
       </div>
     </div>
   );
