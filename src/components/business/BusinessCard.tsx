@@ -1,6 +1,6 @@
 import { plainPreview } from "@/lib/rich-text";
 import { Link } from "@tanstack/react-router";
-import { MapPin, Phone, Star, BadgeCheck, MessageCircle, Clock, Tag, Crown } from "lucide-react";
+import { MapPin, Phone, Star, BadgeCheck, MessageCircle, Clock, Tag, Crown, Gem } from "lucide-react";
 import { StarRating } from "./StarRating";
 import { Button } from "@/components/ui/button";
 import { BlurFillImage } from "./BlurFillImage";
@@ -90,11 +90,19 @@ export function BusinessCard({ business, delayMs, priority = false, areaName = n
             Verified
           </div>
         )}
-        {(business.plan_tier_order ?? 0) >= 3 && (
-          <div className="absolute left-1/2 top-2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2 py-0.5 text-[11px] font-bold text-white shadow-md">
-            <Crown className="h-3 w-3" />
-            {(business.plan_tier_order ?? 0) >= 5 ? "Enterprise" : (business.plan_tier_order ?? 0) === 4 ? "Platinum" : "Gold"}
+        {(business.plan_tier_order ?? 0) >= 6 ? (
+          // Diamond (All India): a gold gem badge.
+          <div className="absolute left-1/2 top-2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full bg-gradient-to-r from-[#f5d77a] via-[#c9a227] to-[#8a6a10] px-2 py-0.5 text-[11px] font-bold text-[#1f1714] shadow-md">
+            <Gem className="h-3 w-3" />
+            Diamond
           </div>
+        ) : (
+          (business.plan_tier_order ?? 0) >= 3 && (
+            <div className="absolute left-1/2 top-2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2 py-0.5 text-[11px] font-bold text-white shadow-md">
+              <Crown className="h-3 w-3" />
+              {(business.plan_tier_order ?? 0) === 5 ? "Enterprise" : (business.plan_tier_order ?? 0) === 4 ? "Platinum" : "Gold"}
+            </div>
+          )
         )}
         {discountActive && (
           <div className="absolute right-2 bottom-2 z-10 flex flex-col items-end gap-1">

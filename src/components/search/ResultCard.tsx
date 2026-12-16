@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck, ChevronLeft, ChevronRight, Clock, Crown, MapPin, MessageCircle, Navigation, Phone, Star, Tag } from "lucide-react";
+import { BadgeCheck, ChevronLeft, ChevronRight, Clock, Crown, Gem, MapPin, MessageCircle, Navigation, Phone, Star, Tag } from "lucide-react";
 import { BlurFillImage } from "@/components/business/BlurFillImage";
 import { FavoriteButton } from "@/components/business/FavoriteButton";
 import { ShareMenu } from "@/components/business/ShareMenu";
@@ -223,11 +223,18 @@ export function ResultCard({
               <BadgeCheck className="h-3 w-3" /> Verified
             </span>
           )}
-          {tier >= 3 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2 py-0.5 text-[11px] font-bold text-white">
-              <Crown className="h-3 w-3" />
-              {tier >= 5 ? "Enterprise" : tier === 4 ? "Platinum" : "Gold"}
+          {tier >= 6 ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#f5d77a] via-[#c9a227] to-[#8a6a10] px-2 py-0.5 text-[11px] font-bold text-[#1f1714]">
+              <Gem className="h-3 w-3" />
+              Diamond
             </span>
+          ) : (
+            tier >= 3 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2 py-0.5 text-[11px] font-bold text-white">
+                <Crown className="h-3 w-3" />
+                {tier === 5 ? "Enterprise" : tier === 4 ? "Platinum" : "Gold"}
+              </span>
+            )
           )}
         </div>
 

@@ -2,9 +2,9 @@
 //
 //   Top slot    : banners of the visitor's own city whose placement is "home_top".
 //   Middle slot : banners of the visitor's own city whose placement is "home_middle", AND the "show in all cities"
-//                 banners of other cities (Enterprise businesses with an active plan), whatever placement they were
+//                 banners of other cities (Enterprise / Diamond businesses with an active plan), whatever placement they were
 //                 given in their own city: one pool.
-//   All locations: ONLY banners whose business has an ACTIVE Enterprise plan (the same check as "Show in all cities", whatever
+//   All locations: ONLY banners whose business has an ACTIVE All India plan (Enterprise or Diamond) (the same check as "Show in all cities", whatever
 //                 that box says), each in its own placement, no cap. None qualify = the slot is hidden.
 //
 //   ORDER (every slot, category banners too): fair rotation. Higher priority first; banners with the SAME priority (nearly all of them)
@@ -129,13 +129,13 @@ export function countLiveBannersBySlot(banners: readonly BannerCountRow[], now =
 
 /**
  * Does this banner show in "All locations"? Only a homepage banner (no category) that is live right now and whose business has an
- * ACTIVE Enterprise plan. The "Show in all cities" box does not matter. `enterpriseBusinessIds` comes from the same plan check the
- * visitor query uses (activeEnterpriseBusinessIds). Used for the badge in the admin banner list.
+ * ACTIVE All India plan (Enterprise or Diamond). The "Show in all cities" box does not matter. `allIndiaBusinessIds` comes from the same
+ * plan check the visitor query uses (activeAllIndiaBusinessIds). Used for the badge in the admin banner list.
  */
 export function showsInAllLocations(
   b: { category_id?: string | null; business_id?: string | null; active: boolean; start_at?: string | null; end_at?: string | null },
-  enterpriseBusinessIds: ReadonlySet<string>,
+  allIndiaBusinessIds: ReadonlySet<string>,
   now = Date.now(),
 ): boolean {
-  return !b.category_id && !!b.business_id && enterpriseBusinessIds.has(b.business_id) && isBannerLive(b, now);
+  return !b.category_id && !!b.business_id && allIndiaBusinessIds.has(b.business_id) && isBannerLive(b, now);
 }

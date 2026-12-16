@@ -138,7 +138,7 @@ export function landingFacts(businesses: LandingBusiness[], total?: number, city
     names: businesses.slice(0, 3).map((b) => b.name),
     rated,
     areas: commonAreas(businesses.map((b) => b.address), city),
-    plans: [5, 4, 3, 2]
+    plans: [6, 5, 4, 3, 2]
       .map((tier) => ({ label: tierLabel(tier), count: businesses.filter((b) => tierGroup(b.plan_tier_order) === tier).length }))
       .filter((p) => p.count > 0),
   };

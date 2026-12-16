@@ -28,22 +28,22 @@ export type TopOrderable = {
 };
 
 /**
- * The tier of a package for ordering and for the section dividers: 5 Enterprise, 4 Platinum, 3 Gold, 2 Silver; the Free plan (1)
- * and a business without any plan (0) are one group, 0.
+ * The tier of a package for ordering and for the section dividers: 6 Diamond (All India), 5 Enterprise, 4 Platinum, 3 Gold,
+ * 2 Silver; the Free plan (1) and a business without any plan (0) are one group, 0.
  */
-export function tierGroup(tier: number | null | undefined): 5 | 4 | 3 | 2 | 0 {
+export function tierGroup(tier: number | null | undefined): 6 | 5 | 4 | 3 | 2 | 0 {
   const t = tier ?? 0;
-  return t >= 5 ? 5 : t === 4 ? 4 : t === 3 ? 3 : t === 2 ? 2 : 0;
+  return t >= 6 ? 6 : t === 5 ? 5 : t === 4 ? 4 : t === 3 ? 3 : t === 2 ? 2 : 0;
 }
 
 /** The package name shown on a section divider. */
 export function tierLabel(tier: number | null | undefined): string {
   const g = tierGroup(tier);
-  return g === 5 ? "Enterprise" : g === 4 ? "Platinum" : g === 3 ? "Gold" : g === 2 ? "Silver" : "Free listings";
+  return g === 6 ? "Diamond" : g === 5 ? "Enterprise" : g === 4 ? "Platinum" : g === 3 ? "Gold" : g === 2 ? "Silver" : "Free listings";
 }
 
 /**
- * The default order of the page: package tier (Enterprise, Platinum, Gold, Silver, then free / no plan), inside a tier the best
+ * The default order of the page: package tier (Diamond, Enterprise, Platinum, Gold, Silver, then free / no plan), inside a tier the best
  * rated first, then the newest. The id is the last tie-breaker, so two pages of the list never repeat or skip a business.
  */
 export function compareTop(a: TopOrderable, b: TopOrderable): number {

@@ -1,4 +1,4 @@
-import { Check, Crown, Award, Shield, Sparkles, X } from "lucide-react";
+import { Check, Crown, Award, Gem, Shield, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { PlanRow } from "@/lib/plans.functions";
@@ -6,6 +6,7 @@ import { perMonthPrice, periodLabel, planPeriodMonths } from "@/lib/subscription
 
 const iconMap = {
   crown: Crown,
+  gem: Gem,
   award: Award,
   "shield-check": Shield,
   sparkles: Sparkles,
@@ -22,7 +23,7 @@ export function PlanCard({ plan, cycle, onSelect }: Props) {
   const price = cycle === "monthly" ? plan.price_monthly : plan.price_yearly;
   const isFree = Number(price) === 0;
   const color = plan.color || "#ff6a00";
-  // How long the price covers: 3 years for Silver / Gold / Platinum, a year for Enterprise (and for every plan until
+  // How long the price covers: 3 years for Silver / Gold / Platinum, 5 years for Enterprise and Diamond (and a year for every plan until
   // billing_period_months exists in the database, so the card looks exactly as before).
   const months = cycle === "monthly" ? 1 : planPeriodMonths(plan);
   const periodText = cycle === "monthly" ? "mo" : months === 12 ? "yr" : periodLabel(months);

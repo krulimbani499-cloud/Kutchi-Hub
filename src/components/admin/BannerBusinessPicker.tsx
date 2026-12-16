@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { matchesSearch } from "@/lib/list-search";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
-export type BannerBusinessOption = { id: string; name: string; city: string; enterprise: boolean };
+export type BannerBusinessOption = { id: string; name: string; city: string; allIndia: boolean };
 
 const MAX_SHOWN = 60;
 
@@ -60,7 +60,7 @@ export function BannerBusinessPicker({
                   <span className="min-w-0 flex-1 truncate">
                     {o.name} <span className="text-muted-foreground">· {o.city || "no city"}</span>
                   </span>
-                  {o.enterprise && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">Enterprise</span>}
+                  {o.allIndia && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">All India</span>}
                 </button>
               </li>
             ))}

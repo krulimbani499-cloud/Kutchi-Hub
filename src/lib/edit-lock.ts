@@ -6,7 +6,7 @@ import { isIosApp } from "./native";
 
 export const EDIT_LOCKED_MESSAGE = "Plan active nahi hai — business edit karne ke liye plan activate karein";
 
-// The product catalog (PDF) is only for plans that allow it (Gold, Platinum, Enterprise; not Silver).
+// The product catalog (PDF) is only for plans that allow it (Gold, Platinum, Enterprise, Diamond; not Silver).
 export const CATALOG_PLAN_MESSAGE = "Product catalog (PDF / link) Gold aur Platinum plan me available hai";
 
 type ErrorLike = { message?: string; code?: string } | null | undefined;

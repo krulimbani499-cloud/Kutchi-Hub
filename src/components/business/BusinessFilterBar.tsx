@@ -16,7 +16,11 @@ export type FilterableBusiness = {
   planName: string | null;
 };
 
-const planKey = (b: { planName: string | null }) => (b.planName ? b.planName.trim().toLowerCase() : "none");
+// "Diamond All India" is the chip "diamond" (the plan name starts with it).
+const planKey = (b: { planName: string | null }) => {
+  const name = b.planName ? b.planName.trim().toLowerCase() : "none";
+  return name.startsWith("diamond") ? "diamond" : name;
+};
 
 /**
  * Search text + status + plan filters for the owner's business list. The state lives in the page that calls this
@@ -42,8 +46,9 @@ export function useBusinessFilters<T extends FilterableBusiness>(businesses: T[]
   );
   const planChips: Chip<string>[] = useMemo(() => {
     const named: Array<[string, string]> = [["platinum", "Platinum"], ["gold", "Gold"], ["silver", "Silver"]];
-    // Enterprise only gets a chip when the list has one (it would otherwise be reachable only through "All plans").
+    // Enterprise and Diamond only get a chip when the list has one (it would otherwise be reachable only through "All plans").
     if (businesses.some((b) => planKey(b) === "enterprise")) named.unshift(["enterprise", "Enterprise"]);
+    if (businesses.some((b) => planKey(b) === "diamond")) named.unshift(["diamond", "Diamond"]);
     return [
       { value: "all", label: "All plans" },
       ...named.map(([value, label]) => ({ value, label })),

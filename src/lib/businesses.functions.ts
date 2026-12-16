@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { notFound } from "@tanstack/react-router";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { activeEnterpriseBusinessIds, authEmailsByIds, createServerSupabaseClient, findAuthUserByEmail, uniqueBusinessSlug } from "./businesses.server";
+import { activeAllIndiaBusinessIds, authEmailsByIds, createServerSupabaseClient, findAuthUserByEmail, uniqueBusinessSlug } from "./businesses.server";
 import { BANNER_PLACEMENTS, composeHomeBanners, pickCategoryBanners, showsInAllLocations, type BannerPlacement } from "./banner-rules";
 import { completionChecklist, publishGaps } from "./listing-completeness";
 import { cachedFor, clearCached, clearPublicCaches } from "./server-cache";
@@ -876,13 +876,13 @@ async function runBannerAdsForCity(data: { city?: string; all?: boolean; placeme
       business: { slug: string; status: string } | null;
     };
 
-    // "All locations": only banners of a business with an ACTIVE Enterprise plan (published, subscription active, started, not
+    // "All locations": only banners of a business with an ACTIVE All India plan (Enterprise or Diamond; published, subscription active, started, not
     // expired: the same check as "Show in all cities"), whatever the "Show in all cities" box says. Fails closed: if the plan
     // cannot be checked, nothing shows. Nothing left = an empty list = the slot is not drawn.
     const allLocationsOnly = !!data.all && !data.city;
-    const onlyActiveEnterprise = async (list: Row[]): Promise<Row[]> => {
+    const onlyActiveAllIndia = async (list: Row[]): Promise<Row[]> => {
       try {
-        const ok = await activeEnterpriseBusinessIds(list.map((r) => r.business_id).filter((id): id is string => !!id));
+        const ok = await activeAllIndiaBusinessIds(list.map((r) => r.business_id).filter((id): id is string => !!id));
         return list.filter((r) => !!r.business_id && ok.has(r.business_id));
       } catch {
         return [];
@@ -897,7 +897,7 @@ async function runBannerAdsForCity(data: { city?: string; all?: boolean; placeme
       // Enough candidates are fetched so the cap of 10 below cuts a random few, not the oldest ones.
       .order("priority", { ascending: false })
       .limit(allLocationsOnly ? 500 : 200);
-    // All locations: a banner without a business can never be Enterprise, so it is left out before the plan check.
+    // All locations: a banner without a business can never be All India, so it is left out before the plan check.
     if (allLocationsOnly) own = own.not("business_id", "is", null);
     if (data.city) own = own.ilike("city", exactIlike(data.city));
     const ownRes = await own;
@@ -909,13 +909,13 @@ async function runBannerAdsForCity(data: { city?: string; all?: boolean; placeme
       const legacyRes = await legacy;
       if (legacyRes.error) throw new Error(legacyRes.error.message);
       rows = (legacyRes.data ?? []) as unknown as Row[];
-      if (allLocationsOnly) rows = await onlyActiveEnterprise(rows);
+      if (allLocationsOnly) rows = await onlyActiveAllIndia(rows);
       rows = composeHomeBanners(rows, [], allLocationsOnly ? undefined : 10);
     } else {
       if (ownRes.error) throw new Error(ownRes.error.message);
       rows = (ownRes.data ?? []) as unknown as Row[];
       // 2) Middle slot of a city: then the "show in all cities" banners of OTHER cities whose business still has an
-      //    active Enterprise plan. (In "All locations" mode every banner already appears in its own slot above.)
+      //    active All India plan. (In "All locations" mode every banner already appears in its own slot above.)
       if (data.city && placement === "home_middle") {
         const { data: others, error: othersError } = await live(BANNER_SELECT_NEW)
           .eq("show_all_cities", true)
@@ -927,14 +927,14 @@ async function runBannerAdsForCity(data: { city?: string; all?: boolean; placeme
         const candidates = (others ?? []) as unknown as Row[];
         let allowed = new Set<string>();
         try {
-          allowed = await activeEnterpriseBusinessIds(candidates.map((c) => c.business_id!));
+          allowed = await activeAllIndiaBusinessIds(candidates.map((c) => c.business_id!));
         } catch {
           // Cannot verify the plan: show nothing outside the banner's own city (fail closed).
         }
         const extra = candidates.filter((c) => c.business_id && allowed.has(c.business_id));
         rows = composeHomeBanners(rows, extra, 10);
       } else if (allLocationsOnly) {
-        rows = composeHomeBanners(await onlyActiveEnterprise(rows), []);
+        rows = composeHomeBanners(await onlyActiveAllIndia(rows), []);
       } else if (data.all) {
         rows = composeHomeBanners(rows, []);
       } else {
@@ -1001,10 +1001,10 @@ const bannerInputSchema = z.object({
 
 const BANNER_NEEDS_MIGRATION =
   "The banner placement database update has not been applied yet (supabase/pending/banner-placement/01_migration.sql). Only top, single-city banners can be saved until then.";
-const ALL_CITIES_NEEDS_ENTERPRISE = "\"Show in all cities\" needs a business with an active Enterprise plan. Pick that business, or untick the box.";
+const ALL_CITIES_NEEDS_ENTERPRISE = "\"Show in all cities\" needs a business with an active Enterprise or Diamond (All India) plan. Pick that business, or untick the box.";
 
 /**
- * Rules the form cannot be trusted with. A banner shown in all cities must name a business that has an ACTIVE Enterprise plan
+ * Rules the form cannot be trusted with. A banner shown in all cities must name a business that has an ACTIVE All India plan (Enterprise or Diamond)
  * right now, and (like every homepage banner) is not a category banner. Placement and the all-cities flag only apply to
  * homepage banners.
  */
@@ -1016,7 +1016,7 @@ async function assertBannerRules(data: z.infer<typeof bannerInputSchema>) {
   if (!data.business_id) throw new Error(ALL_CITIES_NEEDS_ENTERPRISE);
   let ok = false;
   try {
-    ok = (await activeEnterpriseBusinessIds([data.business_id])).has(data.business_id);
+    ok = (await activeAllIndiaBusinessIds([data.business_id])).has(data.business_id);
   } catch {
     throw new Error("Could not check the business's plan right now. Please try again.");
   }
@@ -1046,23 +1046,23 @@ export const adminListBannerAds = createServerFn({ method: "GET" })
     if (adminError) throw new Error(adminError.message);
     if (!isAdmin) throw new Error("Unauthorized");
     if (error) throw new Error(error.message);
-    // A banner shows in "All locations" when it is a homepage banner that is live now and its business has an ACTIVE Enterprise
+    // A banner shows in "All locations" when it is a homepage banner that is live now and its business has an ACTIVE All India
     // plan (the same check the visitor query uses). If the plan cannot be checked, none is flagged.
-    let enterprise = new Set<string>();
+    let allIndia = new Set<string>();
     try {
-      enterprise = await activeEnterpriseBusinessIds((data ?? []).filter((b) => !b.category_id && b.business_id).map((b) => b.business_id as string));
+      allIndia = await activeAllIndiaBusinessIds((data ?? []).filter((b) => !b.category_id && b.business_id).map((b) => b.business_id as string));
     } catch {
       // no badges
     }
     return (data ?? []).map((b) => ({
       ...b,
       business: (b as unknown as { business: { name: string; city: string | null; slug: string } | null }).business,
-      shows_in_all_locations: showsInAllLocations(b, enterprise),
+      shows_in_all_locations: showsInAllLocations(b, allIndia),
     }));
   });
 
 /**
- * Published businesses for the banner form's "Business" picker, each with whether it has an active Enterprise plan right now
+ * Published businesses for the banner form's "Business" picker, each with whether it has an active All India plan (Enterprise or Diamond) right now
  * (which is what allows "Show in all cities"). Admin only.
  */
 export const adminBannerBusinessOptions = createServerFn({ method: "GET" })
@@ -1077,13 +1077,13 @@ export const adminBannerBusinessOptions = createServerFn({ method: "GET" })
       .limit(2000);
     if (error) throw new Error(error.message);
     const rows = data ?? [];
-    let enterprise = new Set<string>();
+    let allIndia = new Set<string>();
     try {
-      enterprise = await activeEnterpriseBusinessIds(rows.map((r) => r.id));
+      allIndia = await activeAllIndiaBusinessIds(rows.map((r) => r.id));
     } catch {
       // the picker still works; the all-cities box just stays disabled
     }
-    return rows.map((r) => ({ id: r.id, name: r.name, city: r.city ?? "", enterprise: enterprise.has(r.id) }));
+    return rows.map((r) => ({ id: r.id, name: r.name, city: r.city ?? "", allIndia: allIndia.has(r.id) }));
   });
 
 export const adminCreateBannerAd = createServerFn({ method: "POST" })
@@ -1299,16 +1299,28 @@ async function runHomeData(data: { city?: string; lat?: number; lng?: number } |
       .limit(8);
     if (city) featuredQuery = featuredQuery.ilike("city", city);
 
-    // Platinum spotlight: Platinum (4) & Enterprise (5) only — the auto-showcase perk
+    // Platinum spotlight: Platinum (4), Enterprise (5) & Diamond (6) only — the auto-showcase perk (Diamond first)
+    const SPOTLIGHT_COLS = "id, name, slug, description, address, city, phone, verified, plan_tier_order, featured_image, hours, latitude, longitude, app_discount_percent, app_discount_label, app_discount_valid_until, categories:category_id(id, name, slug, color), business_reviews(rating)";
     let spotlightQuery = supabase
       .from("businesses")
-      .select("id, name, slug, description, address, city, phone, verified, plan_tier_order, featured_image, hours, latitude, longitude, app_discount_percent, app_discount_label, app_discount_valid_until, categories:category_id(id, name, slug, color), business_reviews(rating)")
+      .select(SPOTLIGHT_COLS)
       .eq("status", "published")
       .gte("plan_tier_order", 4)
       .order("plan_tier_order", { ascending: false })
       .order("verified", { ascending: false })
       .limit(8);
     if (city) spotlightQuery = spotlightQuery.ilike("city", city);
+    // With a city selected, published Diamond (All India, tier 6) businesses of ANY city are shown too: a second small query,
+    // merged below (never a city string inside an .or() filter). Without a city the query above already includes them, first.
+    const diamondSpotlightQuery = city
+      ? supabase
+          .from("businesses")
+          .select(SPOTLIGHT_COLS)
+          .eq("status", "published")
+          .gte("plan_tier_order", 6)
+          .order("verified", { ascending: false })
+          .limit(8)
+      : null;
 
     const today = new Date().toISOString().slice(0, 10);
     let offersQuery = supabase
@@ -1330,6 +1342,7 @@ async function runHomeData(data: { city?: string; lat?: number; lng?: number } |
       { data: featured },
       { data: offers },
       { data: spotlight },
+      diamondRes,
       cityCounts,
       overallCounts,
     ] = await Promise.all([
@@ -1341,6 +1354,7 @@ async function runHomeData(data: { city?: string; lat?: number; lng?: number } |
       featuredQuery,
       offersQuery,
       spotlightQuery,
+      diamondSpotlightQuery ?? Promise.resolve(null),
       city ? cachedCategoryCounts(supabase, city) : Promise.resolve(null),
       cachedCategoryCounts(supabase),
     ]);
@@ -1350,7 +1364,12 @@ async function runHomeData(data: { city?: string; lat?: number; lng?: number } |
     const at = data?.lat !== undefined && data?.lng !== undefined ? { lat: data.lat, lng: data.lng } : null;
     const listings = orderByDistance(withRatingSummary(featured), at);
     const topOffers = orderByDistance(withRatingSummary(offers), at);
-    const platinumSpotlight = orderByDistance(withRatingSummary(spotlight), at);
+    // Diamond first (from any city), then the city's own Platinum / Enterprise businesses, no repeats, at most 8 in all.
+    // (If the Diamond query fails, the city's list is shown as before.)
+    const diamondRows = diamondRes && !diamondRes.error ? (diamondRes.data ?? []) : [];
+    const diamondIds = new Set(diamondRows.map((r) => (r as unknown as { id: string }).id));
+    const spotlightRows = [...diamondRows, ...(spotlight ?? []).filter((r) => !diamondIds.has((r as unknown as { id: string }).id))].slice(0, 8);
+    const platinumSpotlight = orderByDistance(withRatingSummary(spotlightRows as typeof spotlight), at);
 
     return { categories, featured: listings, topOffers, platinumSpotlight };
 }
@@ -2657,7 +2676,7 @@ async function runCityPageData(data: { slug: string }) {
       .order("created_at", { ascending: false })
       .limit(CITY_PAGE_LIMIT);
     if (error) throw new Error(error.message);
-    // Paid plans first (Enterprise, Platinum, Gold, Silver), then rating, then newest.
+    // Paid plans first (Diamond, Enterprise, Platinum, Gold, Silver), then rating, then newest.
     const listings = withRatingSummary(businesses).sort(compareTop);
     // The directory map can be a minute old: the last business of the city may have been unpublished since.
     if (listings.length === 0) throw notFound();

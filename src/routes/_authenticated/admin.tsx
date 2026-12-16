@@ -1070,14 +1070,14 @@ function BannersAdmin() {
                 value={form.business_id || null}
                 selectedLabel={form.business_name || null}
                 onPick={(o) =>
-                  // Picking a business fills the title and city (both stay editable). The all-cities box needs Enterprise.
+                  // Picking a business fills the title and city (both stay editable). The all-cities box needs an All India plan (Enterprise or Diamond).
                   setForm((f) => ({
                     ...f,
                     business_id: o.id,
                     business_name: o.name,
                     title: o.name,
                     city: o.city || f.city,
-                    show_all_cities: o.enterprise ? f.show_all_cities : false,
+                    show_all_cities: o.allIndia ? f.show_all_cities : false,
                   }))
                 }
                 onClear={() => setForm((f) => ({ ...f, business_id: "", business_name: "", show_all_cities: false }))}
@@ -1219,25 +1219,25 @@ function BannersAdmin() {
                 </div>
                 <div>
                   {(() => {
-                    const enterprise = businessOptions.find((o) => o.id === form.business_id)?.enterprise === true;
+                    const allIndia = businessOptions.find((o) => o.id === form.business_id)?.allIndia === true;
                     return (
                       <>
-                        <label className={`flex items-center gap-2 pt-6 text-sm ${enterprise ? "text-foreground" : "text-muted-foreground"}`}>
+                        <label className={`flex items-center gap-2 pt-6 text-sm ${allIndia ? "text-foreground" : "text-muted-foreground"}`}>
                           <input
                             type="checkbox"
                             className="h-4 w-4"
-                            checked={form.show_all_cities && enterprise}
-                            disabled={!enterprise}
+                            checked={form.show_all_cities && allIndia}
+                            disabled={!allIndia}
                             onChange={(e) => setForm({ ...form, show_all_cities: e.target.checked })}
                           />
                           Show in all cities
                         </label>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {enterprise
-                            ? "Also shown in every other city, in the Middle slot (as long as the Enterprise plan is active)."
+                          {allIndia
+                            ? "Also shown in every other city, in the Middle slot (as long as the Enterprise / Diamond plan is active)."
                             : form.business_id
-                              ? "This business does not have an active Enterprise plan."
-                              : "Pick a business with an active Enterprise plan to enable this."}
+                              ? "This business does not have an active Enterprise or Diamond plan."
+                              : "Pick a business with an active Enterprise or Diamond plan to enable this."}
                         </p>
                       </>
                     );

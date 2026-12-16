@@ -280,7 +280,7 @@ function HomePage() {
         </ScrollReveal>
       )}
 
-      {/* Second sponsored slot: banners placed "Middle" (and the all-city Enterprise ones). Hidden when it has none. */}
+      {/* Second sponsored slot: banners placed "Middle" (and the all-city Enterprise / Diamond ones). Hidden when it has none. */}
       <Suspense fallback={null}><MarketingBanner placement="home_middle" /></Suspense>
 
       {/* Nearby businesses (uses device location) */}
@@ -292,7 +292,7 @@ function HomePage() {
       {/* Personalized recommendations */}
       <Suspense fallback={null}><ForYou /></Suspense>
 
-      {/* Platinum Spotlight: auto-showcase for Platinum/Enterprise plans. One swipeable row like Featured / Nearby (same cards, same
+      {/* Platinum Spotlight: auto-showcase for Platinum / Enterprise / Diamond plans. One swipeable row like Featured / Nearby (same cards, same
           widths); the premium look stays (amber box, crown heading, the Platinum badge on each card). Same selection and order as
           before (getHomeData). While loading: a horizontal skeleton. Hidden when there are none. */}
       {(!home || (home.platinumSpotlight && home.platinumSpotlight.length > 0)) && (

@@ -40,13 +40,16 @@ export async function uniqueBusinessSlug(
   return pickUniqueSlug(slug, new Set((data ?? []).map((r) => r.slug)));
 }
 
+/** The plans whose banners show in every city ("All locations" and "Show in all cities"): Enterprise and Diamond (All India). */
+const ALL_INDIA_PLAN_SLUGS = new Set(["enterprise", "diamond"]);
+
 /**
- * Which of these businesses have an ACTIVE Enterprise plan right now (a subscription that is "active", has started and has
- * not expired) AND are published. Read with the service client because visitors cannot read subscriptions. Evaluated at
+ * Which of these businesses have an ACTIVE All India plan right now (Enterprise or Diamond: a subscription that is "active",
+ * has started and has not expired) AND are published. Read with the service client because visitors cannot read subscriptions. Evaluated at
  * read time, so a plan that expires drops out by itself. Throws if the service client is not available (callers decide
  * whether to fail closed).
  */
-export async function activeEnterpriseBusinessIds(businessIds: readonly string[]): Promise<Set<string>> {
+export async function activeAllIndiaBusinessIds(businessIds: readonly string[]): Promise<Set<string>> {
   const ids = [...new Set(businessIds)];
   if (ids.length === 0) return new Set();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -59,16 +62,16 @@ export async function activeEnterpriseBusinessIds(businessIds: readonly string[]
     .lte("started_at", now)
     .or(`expires_at.is.null,expires_at.gt.${now}`);
   if (error) throw new Error(error.message);
-  const enterprise = new Set(
+  const allIndia = new Set(
     (subs ?? [])
-      .filter((s) => (s as unknown as { plans: { slug: string } | null }).plans?.slug === "enterprise")
+      .filter((s) => ALL_INDIA_PLAN_SLUGS.has((s as unknown as { plans: { slug: string } | null }).plans?.slug ?? ""))
       .map((s) => s.business_id),
   );
-  if (enterprise.size === 0) return enterprise;
+  if (allIndia.size === 0) return allIndia;
   const { data: published, error: pubError } = await supabaseAdmin
     .from("businesses")
     .select("id")
-    .in("id", [...enterprise])
+    .in("id", [...allIndia])
     .eq("status", "published");
   if (pubError) throw new Error(pubError.message);
   return new Set((published ?? []).map((b) => b.id));
