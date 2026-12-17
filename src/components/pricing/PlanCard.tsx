@@ -69,9 +69,9 @@ export function PlanCard({ plan, number, onSelect }: Props) {
   const features = (plan.features ?? []).filter((f) => !(isDiamond && /not included/i.test(f)));
 
   const featureList = (
-    <ul className={`flex-1 gap-x-6 gap-y-2.5 ${isDiamond ? "grid grid-cols-1 sm:grid-cols-2" : "space-y-2.5"}`}>
+    <ul className="flex-1 space-y-2.5">
       {features.map((f, i) => (
-        <li key={i} className="flex items-start gap-2.5 text-sm text-[#1f1714]">
+        <li key={i} className="flex items-start gap-2.5 text-sm text-[#1f1714] xl:text-[13px]">
           <FeatureTick gold={isDiamond} />
           <span>{f}</span>
         </li>
@@ -80,12 +80,12 @@ export function PlanCard({ plan, number, onSelect }: Props) {
           or when the feature list already mentions a catalog. */}
       {plan.allow_catalog !== undefined && !features.some((f) => /catalog/i.test(f)) &&
         (plan.allow_catalog ? (
-          <li className="flex items-start gap-2.5 text-sm text-[#1f1714]">
+          <li className="flex items-start gap-2.5 text-sm text-[#1f1714] xl:text-[13px]">
             <FeatureTick gold={isDiamond} />
             <span>Product catalog (PDF)</span>
           </li>
         ) : (
-          <li className="flex items-start gap-2.5 text-sm text-[#1f1714]/50">
+          <li className="flex items-start gap-2.5 text-sm text-[#1f1714]/50 xl:text-[13px]">
             <span className="mt-0.5 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[#1f1714]/5" aria-hidden>
               <X className="h-3 w-3" />
             </span>
@@ -104,7 +104,7 @@ export function PlanCard({ plan, number, onSelect }: Props) {
 
   const card = (
     <div
-      className={`relative flex h-full flex-col overflow-hidden p-7 ${
+      className={`relative flex h-full flex-col overflow-hidden p-7 xl:p-5 ${
         isDiamond || isPopular ? "rounded-[calc(1.5rem-1.5px)] border-0 bg-white/85 backdrop-blur-xl" : `rounded-3xl ${GLASS}`
       }`}
     >
@@ -127,24 +127,24 @@ export function PlanCard({ plan, number, onSelect }: Props) {
       </div>
 
       <h3
-        className={`relative mt-5 text-2xl font-extrabold tracking-tight ${
+        className={`relative mt-5 text-2xl font-extrabold tracking-tight xl:text-xl min-[1400px]:text-2xl ${
           isDiamond ? "bg-gradient-to-r from-[#b8921f] via-[#9a7512] to-[#6f5208] bg-clip-text text-transparent" : "text-[#1f1714]"
         }`}
       >
         {plan.name}
       </h3>
       {plan.description && (
-        <p className="relative mt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1f1714]/55">{plan.description}</p>
+        <p className="relative mt-1 line-clamp-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1f1714]/55">{plan.description}</p>
       )}
 
       <div className="relative mt-5">
         {isFree ? (
-          <div className="text-4xl font-extrabold text-[#1f1714]">Free</div>
+          <div className="text-4xl font-extrabold text-[#1f1714] xl:text-3xl">Free</div>
         ) : (
           <>
             <div className="flex flex-wrap items-baseline gap-1.5">
               <span
-                className={`text-4xl font-extrabold tracking-tight ${
+                className={`text-4xl font-extrabold tracking-tight xl:text-3xl ${
                   isDiamond ? "bg-gradient-to-r from-[#c9a227] to-[#8a6a10] bg-clip-text text-transparent" : "text-[#1f1714]"
                 }`}
               >
@@ -191,13 +191,21 @@ export function PlanCard({ plan, number, onSelect }: Props) {
         }`}
       >
         <span
-          className={`absolute -top-3 z-10 rounded-full px-3.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] ${
+          className={`absolute -top-3 z-10 whitespace-nowrap rounded-full px-3.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] ${
             isDiamond
-              ? "left-7 bg-[#1f1714] text-[#f5d77a]"
+              ? "left-7 bg-[#1f1714] text-[#f5d77a] xl:left-5"
               : "left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#e5202a] to-[#ff6a00] text-white"
           }`}
         >
-          {isDiamond ? "♛ Special National Package" : "Most Popular"}
+          {isDiamond ? (
+            <>
+              {/* Five cards across leave no room for the long name between 1280 and 1399px: "All India" there, the full name elsewhere. */}
+              <span className="xl:max-[1399px]:hidden">♛ Special National Package</span>
+              <span className="hidden xl:max-[1399px]:inline">♛ All India</span>
+            </>
+          ) : (
+            "Most Popular"
+          )}
         </span>
         {card}
       </div>

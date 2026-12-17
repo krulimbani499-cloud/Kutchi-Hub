@@ -95,8 +95,8 @@ function PricingContact() {
   );
 }
 
-/** Diamond and Enterprise sit in the second row whatever their tier_order; every other plan is in the first row. */
-const SECOND_ROW = ["diamond", "enterprise"];
+/** Diamond and Enterprise always come last, in that order, whatever their tier_order; every other plan goes by tier_order. */
+const LAST_PLANS = ["diamond", "enterprise"];
 
 function PricingPlans() {
   const { data: plans = [], isLoading } = useQuery(plansQueryOptions);
@@ -109,24 +109,29 @@ function PricingPlans() {
     );
   };
 
-  const firstRow = plans.filter((p) => !SECOND_ROW.includes(p.slug)).sort((a, b) => a.tier_order - b.tier_order);
+  const firstPlans = plans.filter((p) => !LAST_PLANS.includes(p.slug)).sort((a, b) => a.tier_order - b.tier_order);
   const diamond = plans.find((p) => p.slug === "diamond");
   const enterprise = plans.find((p) => p.slug === "enterprise");
-  // The number in the corner of each card ("01", "02", ...), in the order the cards are shown.
-  const ordered = [...firstRow, ...(diamond ? [diamond] : []), ...(enterprise ? [enterprise] : [])];
+  // One list in the order the cards are shown; the number in the corner of each card ("01", "02", ...) follows it.
+  const ordered = [...firstPlans, ...(diamond ? [diamond] : []), ...(enterprise ? [enterprise] : [])];
   const numberOf = (id: string) => ordered.findIndex((p) => p.id === id) + 1;
 
+  // Each card sits in its own grid cell. lg: a 6-column grid with 2-column cells gives 3 + 2, the last row centred (the 4th card
+  // starts in column 2). xl: 5 cells of one column in a single row.
   const card = (p: (typeof plans)[number]) => {
     const isFree = Number(p.price_yearly) === 0;
-    if (isFree) {
-      // The free plan has no price to pay: the card leads to the listing form.
-      return (
-        <Link key={p.id} to="/business/new" className="block h-full">
-          <PlanCard plan={p} number={numberOf(p.id)} />
-        </Link>
-      );
-    }
-    return <PlanCard key={p.id} plan={p} number={numberOf(p.id)} onSelect={() => handleSelect(p.name)} />;
+    return (
+      <div key={p.id} className="grid min-w-0 lg:col-span-2 lg:[&:nth-child(4)]:col-start-2 xl:col-span-1 xl:[&:nth-child(4)]:col-start-auto">
+        {isFree ? (
+          // The free plan has no price to pay: the card leads to the listing form.
+          <Link to="/business/new" className="block h-full">
+            <PlanCard plan={p} number={numberOf(p.id)} />
+          </Link>
+        ) : (
+          <PlanCard plan={p} number={numberOf(p.id)} onSelect={() => handleSelect(p.name)} />
+        )}
+      </div>
+    );
   };
 
   return (
@@ -148,7 +153,7 @@ function PricingPlans() {
         />
       </div>
 
-      <div className="mx-auto max-w-6xl px-4 py-14 sm:py-16">
+      <div className="mx-auto max-w-[1440px] px-4 py-14 sm:py-16">
         <div className="text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#ff6a00]/35 bg-white/70 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.18em] text-[#ff6a00]">
             <span aria-hidden>•</span> Packages
@@ -163,31 +168,25 @@ function PricingPlans() {
         </div>
 
         {isLoading ? (
-          <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, i) => (
+          <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-5">
+            {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="h-96 animate-pulse rounded-3xl bg-white/60" />
             ))}
           </div>
         ) : (
           <div className="mt-12 space-y-8">
-            {/* Row 1: Silver, Gold, Platinum */}
-            {firstRow.length > 0 && <div className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-3">{firstRow.map(card)}</div>}
-
-            {/* Row 2: Diamond (wide) and Enterprise. Without Diamond, Enterprise is one normal-width card. */}
-            {(diamond || enterprise) && (
-              <div className={`grid grid-cols-1 items-stretch gap-5 ${diamond && enterprise ? "lg:grid-cols-[1.55fr_1fr]" : "md:grid-cols-3"}`}>
-                {diamond && card(diamond)}
-                {enterprise && card(enterprise)}
-              </div>
+            {/* All plans in one row on xl (Silver, Gold, Platinum, Diamond, Enterprise); 3 + 2 on lg; 2 columns on md; 1 on mobile. */}
+            {ordered.length > 0 && (
+              <div className="grid grid-cols-1 items-stretch gap-x-5 gap-y-8 md:grid-cols-2 lg:grid-cols-6 xl:grid-cols-5 xl:gap-4">{ordered.map(card)}</div>
             )}
 
-            {/* Row 3: Digital Marketing (not a plan row: no price) */}
+            {/* Digital Marketing (not a plan: no price), full width below the row */}
             <DigitalMarketingCard number={ordered.length + 1} />
           </div>
         )}
 
         {adSlots.length > 0 && (
-          <div className="mt-16">
+          <div className="mx-auto mt-16 max-w-6xl">
             <div className="text-center">
               <div className="inline-flex items-center gap-2 rounded-full bg-[#ff6a00]/10 px-4 py-1.5 text-sm font-medium text-[#ff6a00]">
                 <Megaphone className="h-4 w-4" /> Advertise with us
