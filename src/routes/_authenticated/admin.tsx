@@ -1,8 +1,8 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { queryOptions } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import {
   listPendingBusinesses,
   reviewBusinessSubmission,
@@ -138,6 +138,42 @@ function AdminPending() {
   );
 }
 
+// Counts automatic retries of a failed admin load (it often fails once on a flaky mobile connection or while the login token refreshes).
+let adminAutoRetries = 0;
+
+/** Admin load failed: retry by itself up to twice, then show the real error with a manual retry. */
+function AdminLoadError({ error, reset }: { error: unknown; reset: () => void }) {
+  const router = useRouter();
+  const message = error instanceof Error ? error.message : String(error);
+  const willRetry = adminAutoRetries < 2;
+  useEffect(() => {
+    console.error(error);
+    if (!willRetry) return;
+    const timer = setTimeout(() => {
+      adminAutoRetries += 1;
+      void router.invalidate();
+      reset();
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [error, willRetry, router, reset]);
+
+  if (willRetry) return <AdminPending />;
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-8">
+      <Card>
+        <CardContent className="space-y-3 p-6 text-center">
+          <h2 className="text-lg font-semibold text-foreground">Admin page load nahi hua</h2>
+          <p className="break-words text-sm text-muted-foreground">{message}</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={() => { adminAutoRetries = 0; void router.invalidate(); reset(); }}>Try again</Button>
+            <Button variant="outline" asChild><Link to="/auth">Login again</Link></Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
@@ -168,6 +204,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
   pendingMs: 0,
   pendingMinMs: 0,
   pendingComponent: AdminPending,
+  errorComponent: AdminLoadError,
   component: AdminPage,
 });
 
@@ -175,6 +212,7 @@ function AdminPage() {
   // The pending list loads in the background (the Overview tab does not need it); until then the counts come from the stats.
   const { data: pendingData, refetch } = useQuery(pendingQueryOptions);
   const queryClient = useQueryClient();
+  useEffect(() => { adminAutoRetries = 0; }, []);
   const pending = pendingData ?? [];
   const { data: stats } = useQuery(statsQueryOptions);
   const pendingCount = pendingData ? pendingData.length : (stats?.pendingBusinesses ?? 0);
