@@ -151,13 +151,16 @@ export const deleteAdSlot = createServerFn({ method: "POST" })
 // Subscriptions
 export const adminListBusinessesForSubs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((input) => z.object({ search: z.string().trim().max(100).optional() }).parse(input ?? {}))
+  .handler(async ({ data: input, context }) => {
     await assertAdmin(context as never);
-    const { data, error } = await context.supabase
-      .from("businesses")
-      .select("id, name, slug, city, current_plan_id")
-      .order("name", { ascending: true })
-      .limit(500);
+    // Wildcards, commas, brackets, quotes and backslashes would break (or widen) the PostgREST .or() filter: drop them.
+    const term = (input.search ?? "").replace(/[%_*,()[\]\\"']/g, " ").replace(/\s+/g, " ").trim();
+    let q = context.supabase.from("businesses").select("id, name, slug, city, current_plan_id");
+    q = term
+      ? q.or(`name.ilike.%${term}%,city.ilike.%${term}%`).order("name", { ascending: true }).limit(30)
+      : q.order("created_at", { ascending: false }).limit(30);
+    const { data, error } = await q;
     if (error) throw new Error(error.message);
     return (data ?? []) as unknown as BusinessLite[];
   });

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { queryOptions } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useState } from "react";
@@ -174,6 +174,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 function AdminPage() {
   // The pending list loads in the background (the Overview tab does not need it); until then the counts come from the stats.
   const { data: pendingData, refetch } = useQuery(pendingQueryOptions);
+  const queryClient = useQueryClient();
   const pending = pendingData ?? [];
   const { data: stats } = useQuery(statsQueryOptions);
   const pendingCount = pendingData ? pendingData.length : (stats?.pendingBusinesses ?? 0);
@@ -207,7 +208,8 @@ function AdminPage() {
         result = await reviewFn({ data: { id, action, force: true, notifyCity } });
       }
       toast.success(action === "approve" ? "Business approved" : "Business rejected");
-      await refetch();
+      // Refreshes the pending list too (its key is under "admin"), plus subscriptions / business pickers / overview.
+      await queryClient.invalidateQueries({ queryKey: ["admin"] });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Action failed");
     } finally {

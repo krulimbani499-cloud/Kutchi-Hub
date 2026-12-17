@@ -48,6 +48,9 @@ export type SubscriptionPlanOption = { id: string; name: string; yearlyPrice: nu
 export function SubscriptionForm({
   plans,
   businesses = [],
+  businessSearch = "",
+  onBusinessSearchChange,
+  businessesLoading = false,
   initial = {},
   lockedBusinessName,
   onDone,
@@ -55,6 +58,10 @@ export function SubscriptionForm({
 }: {
   plans: SubscriptionPlanOption[];
   businesses?: { id: string; name: string; city: string | null }[];
+  /** Search text for the business picker; the parent runs the (server-side) search and passes the results in `businesses`. */
+  businessSearch?: string;
+  onBusinessSearchChange?: (value: string) => void;
+  businessesLoading?: boolean;
   initial?: SubscriptionFormInitial;
   lockedBusinessName?: string;
   onDone: () => void | Promise<void>;
@@ -66,12 +73,13 @@ export function SubscriptionForm({
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
   const updateFn = useServerFn(updateBusinessSubscription);
   const isEdit = !!initial.id;
-  const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const initialPlan = plans.find((p) => p.id === initial.planId);
   const [form, setForm] = useState(() => ({
     id: initial.id ?? null,
     businessId: initial.businessId ?? "",
+    // Kept in form state so the selected business stays visible even when a new search no longer lists it.
+    businessName: "",
     planId: initial.planId ?? "",
     billingCycle: initial.billingCycle ?? ("yearly" as "monthly" | "yearly"),
     expiresAt: initial.expiresAt ?? (initial.id ? "" : toLocalInputValue(addMonths(new Date(), initialPlan?.months ?? 12))),
@@ -94,7 +102,6 @@ export function SubscriptionForm({
     }));
   };
 
-  const filteredBiz = businesses.filter((b) => b.name.toLowerCase().includes(search.toLowerCase()));
   const selectedPlan = plans.find((p) => p.id === form.planId);
 
   const save = async () => {
@@ -173,11 +180,16 @@ export function SubscriptionForm({
         ) : (
           <div>
             <Label>Search business</Label>
-            <Input placeholder="Type business name..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Input placeholder="Type business name or city..." value={businessSearch} onChange={(e) => onBusinessSearchChange?.(e.target.value)} />
+            {form.businessId && form.businessName && (
+              <p className="mt-2 text-xs text-muted-foreground">Selected: <span className="font-medium text-foreground">{form.businessName}</span></p>
+            )}
             <div className="mt-2 max-h-40 overflow-y-auto rounded-md border border-border">
-              {filteredBiz.slice(0, 20).map((b) => (
+              {businessesLoading && <p className="px-3 py-2 text-sm text-muted-foreground">Searching…</p>}
+              {!businessesLoading && businesses.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">No business found</p>}
+              {!businessesLoading && businesses.map((b) => (
                 <button key={b.id} type="button"
-                  onClick={() => setForm((f) => ({ ...f, businessId: b.id }))}
+                  onClick={() => setForm((f) => ({ ...f, businessId: b.id, businessName: b.name }))}
                   className={`block w-full px-3 py-2 text-left text-sm hover:bg-muted ${form.businessId === b.id ? "bg-muted font-medium" : ""}`}>
                   {b.name} {b.city && <span className="text-xs text-muted-foreground">— {b.city}</span>}
                 </button>
@@ -250,11 +262,18 @@ export function SubscriptionsManager({
 }) {
   const queryClient = useQueryClient();
   const { data: plans = [] } = useQuery({ queryKey: ["admin", "plans"], queryFn: () => adminListPlans() });
-  const { data: businesses = [] } = useQuery({ queryKey: ["admin", "subs-businesses"], queryFn: () => adminListBusinessesForSubs() });
   const { data: subs = [], refetch } = useQuery({ queryKey: ["admin", "subscriptions"], queryFn: () => adminListSubscriptions() });
   const cancelFn = useServerFn(cancelBusinessSubscription);
 
   const [formState, setFormState] = useState<{ initial: SubscriptionFormInitial; businessName?: string } | null>(null);
+  const [businessText, setBusinessText] = useState("");
+  const businessSearch = useDebouncedValue(businessText.trim(), 300);
+  // Server-side search: the picker no longer depends on a capped, alphabetical list of all businesses.
+  const { data: businesses = [], isFetching: businessesFetching } = useQuery({
+    queryKey: ["admin", "subs-businesses", businessSearch],
+    queryFn: () => adminListBusinessesForSubs({ data: { search: businessSearch } }),
+    enabled: !!formState && !formState.initial.id && !formState.businessName,
+  });
   const [listText, setListText] = useState("");
   const listSearch = useDebouncedValue(listText, 150);
 
@@ -262,6 +281,7 @@ export function SubscriptionsManager({
 
   const refreshAll = async () => {
     setFormState(null);
+    setBusinessText("");
     await queryClient.invalidateQueries({ queryKey: ["admin"] });
   };
 
@@ -322,10 +342,13 @@ export function SubscriptionsManager({
           key={formState.initial.id ?? "new"}
           plans={planOptions}
           businesses={businesses}
+          businessSearch={businessText}
+          onBusinessSearchChange={setBusinessText}
+          businessesLoading={businessesFetching || businessText.trim() !== businessSearch}
           initial={formState.initial}
           lockedBusinessName={formState.businessName}
           onDone={refreshAll}
-          onCancel={() => setFormState(null)}
+          onCancel={() => { setFormState(null); setBusinessText(""); }}
         />
       )}
 
