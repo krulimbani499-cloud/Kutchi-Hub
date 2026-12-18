@@ -247,7 +247,7 @@ function HomePage() {
           ) : (
             <HorizontalCardRow>
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-64 animate-pulse rounded-xl bg-muted-foreground/10" />
+                <div key={i} className="min-h-64 animate-pulse rounded-xl bg-muted-foreground/10" />
               ))}
             </HorizontalCardRow>
           )
@@ -292,7 +292,7 @@ function HomePage() {
             ) : (
               <HorizontalCardRow variant="tiles">
                 {Array.from({ length: 10 }).map((_, i) => (
-                  <div key={i} className="h-[84px] animate-pulse rounded-xl bg-muted-foreground/10 md:h-[104px]" />
+                  <div key={i} className="min-h-[84px] animate-pulse rounded-xl bg-muted-foreground/10 md:min-h-[104px]" />
                 ))}
               </HorizontalCardRow>
             )}
@@ -334,7 +334,7 @@ function HomePage() {
               <HorizontalCardRow>
                 {home
                   ? home.platinumSpotlight.map((business) => <BusinessCard key={business.id} business={business} areaName={area?.name} />)
-                  : Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-64 animate-pulse rounded-xl bg-muted-foreground/10" />)}
+                  : Array.from({ length: 4 }).map((_, i) => <div key={i} className="min-h-64 animate-pulse rounded-xl bg-muted-foreground/10" />)}
               </HorizontalCardRow>
             )}
           </div>
