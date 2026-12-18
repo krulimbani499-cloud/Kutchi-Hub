@@ -29,7 +29,6 @@ import { BusinessMap } from "./BusinessMap";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { telHref } from "@/lib/phone";
 import { useAuth } from "@/lib/auth";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { SectionsUpgradeCard } from "./SectionsUpgradeCard";
@@ -60,6 +59,8 @@ import type { Tables } from "@/integrations/supabase/types";
 import { isOpenNow, wallClockDate } from "@/lib/business-hours";
 import { INDIA_TIME_ZONE, isDiscountActive } from "@/lib/india-date";
 import { AppDiscountCard } from "./AppDiscountCard";
+import { BusinessSeoContent } from "./BusinessSeoContent";
+import { formatHours, formatPhone, phoneHref } from "@/lib/business-seo";
 
 interface BusinessDetailProps {
   business: Tables<"businesses"> & {
@@ -151,6 +152,9 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
     queryFn: () => listBusinessProducts({ data: { businessId: business.id } }),
   });
 
+  // Product names for the intro / FAQ: only when the page shows products at all (same rule as the head, so both say the same).
+  const seoProductNames = planSections.products && business.show_products !== false ? products.map((p) => p.name) : [];
+
   const trackClick = (eventType: "call_click" | "whatsapp_click" | "website_click" | "direction_click" | "share_click") => {
     if (isOwner) return;
     logEvent({ data: { businessId: business.id, eventType } }).catch(() => {});
@@ -163,7 +167,9 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
   const todayHours = hours[today];
   const isOpen = isOpenNow(business.hours, indiaNow) === true;
   const callNumbers = [business.phone, business.phone_secondary].filter((n): n is string => !!n);
-  const addressLine = [business.address, business.city, business.state, business.pincode].filter(Boolean).join(", ");
+  // The area (locality) goes after the street address unless the address already names it.
+  const areaPart = business.area && !(business.address ?? "").toLowerCase().includes(business.area.toLowerCase()) ? business.area : null;
+  const addressLine = [business.address, areaPart, business.city, business.state, business.pincode].filter(Boolean).join(", ");
   const mapsHref = business.google_maps_url;
   // Cover first (the featured image, else the first photo), then the rest. The cover is added when it is not one of the
   // stored photos; it is never listed twice.
@@ -318,17 +324,18 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
             <div>
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                 <div className="min-w-0">
-                  <h1 className="flex min-w-0 flex-wrap items-center gap-1.5 text-xl font-extrabold text-foreground sm:gap-2 sm:text-2xl">
+                  {/* The <h1> holds the business name and nothing else; the Verified badge sits next to it, not inside it. */}
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
                     {/* Full name, wrapping onto as many lines as it needs (never cut off). */}
-                    <span className="min-w-0 max-w-full break-words">{business.name}</span>
+                    <h1 className="min-w-0 max-w-full break-words text-xl font-extrabold text-foreground sm:text-2xl">{business.name}</h1>
                     {business.verified && (
                       <span className="inline-flex max-w-full shrink-0 items-center gap-1 rounded-full bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-blue-200 sm:px-2 sm:text-xs">
                         <BadgeCheck className="h-3.5 w-3.5" /> Verified
                       </span>
                     )}
-                  </h1>
+                  </div>
                   <p className="mt-1 break-words text-xs text-muted-foreground sm:text-sm">
-                    {business.categories?.name} · {business.city}
+                    {[business.categories?.name, [business.area, business.city].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
@@ -359,7 +366,7 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
                   <span className={`font-semibold ${isOpen ? "text-green-600" : "text-red-600"}`}>
                     {isOpen ? "Open now" : "Closed"}
                   </span>
-                  {todayHours && <span className="min-w-0 truncate text-muted-foreground">· {todayHours}</span>}
+                  {todayHours && <span className="min-w-0 truncate text-muted-foreground">· {formatHours(todayHours)}</span>}
                 </div>
               </div>
             </div>
@@ -380,19 +387,19 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
                     {callNumbers.map((n) => (
                       <a
                         key={n}
-                        href={telHref(n)}
+                        href={phoneHref(n)}
                         onClick={() => trackClick("call_click")}
                         className="flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium text-foreground hover:bg-accent"
                       >
                         <Phone className="h-4 w-4 shrink-0 text-[#ff6a00]" />
-                        {n}
+                        {formatPhone(n)}
                       </a>
                     ))}
                   </PopoverContent>
                 </Popover>
               ) : callNumbers.length === 1 ? (
                 <Button asChild className="h-10 min-w-0 bg-[#ff6a00] px-2 text-white hover:bg-[#e65a00] sm:h-11">
-                  <a href={`tel:${callNumbers[0]}`} onClick={() => trackClick("call_click")} className="flex items-center justify-center">
+                  <a href={phoneHref(callNumbers[0])} onClick={() => trackClick("call_click")} className="flex items-center justify-center">
                     <Phone className="mr-1 h-4 w-4 shrink-0" />
                     <span className="whitespace-nowrap text-xs sm:text-sm">Call</span>
                   </a>
@@ -480,6 +487,9 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
                 <RichText text={business.description} className="text-sm leading-relaxed text-muted-foreground" />
               </section>
             )}
+
+            {/* Intro paragraph + FAQ, written from the listing's data (the FAQ structured data in the page head says the same). */}
+            <BusinessSeoContent business={business} facts={{ avgRating, reviewCount, productNames: seoProductNames }} />
 
             {/* Catalog: the PDF and / or the link, each only when it exists and the plan includes the catalog. Both -> both buttons. */}
             {(() => {
@@ -575,18 +585,18 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
                 <div className="space-y-2 text-sm">
                   <div className="flex items-start gap-2 text-muted-foreground">
                     <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{[business.address, business.city, business.state, business.pincode].filter(Boolean).join(", ")}</span>
+                    <span>{addressLine}</span>
                   </div>
                   {business.phone && (
                     <div className="flex items-center gap-2 text-muted-foreground">
                       <Phone className="h-4 w-4 shrink-0" />
-                      <span>{business.phone}</span>
+                      <a href={phoneHref(business.phone)} className="hover:text-foreground hover:underline">{formatPhone(business.phone)}</a>
                     </div>
                   )}
                   {business.phone_secondary && (
                     <div className="flex items-center gap-2 text-muted-foreground">
                       <Phone className="h-4 w-4 shrink-0" />
-                      <span>{business.phone_secondary}</span>
+                      <a href={phoneHref(business.phone_secondary)} className="hover:text-foreground hover:underline">{formatPhone(business.phone_secondary)}</a>
                     </div>
                   )}
                 </div>
@@ -594,7 +604,7 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
                   {["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((day) => (
                     <div key={day} className={`flex justify-between ${day === today ? "font-medium text-foreground" : "text-muted-foreground"}`}>
                       <span className="capitalize">{day}</span>
-                      <span>{hours[day] ?? "Closed"}</span>
+                      <span>{hours[day] ? formatHours(hours[day]) : "Closed"}</span>
                     </div>
                   ))}
                 </div>
@@ -767,13 +777,13 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
               {business.phone && (
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <Phone className="h-4 w-4 shrink-0" />
-                  <a href={`tel:${business.phone}`} className="text-foreground hover:underline">{business.phone}</a>
+                  <a href={phoneHref(business.phone)} className="text-foreground hover:underline">{formatPhone(business.phone)}</a>
                 </div>
               )}
               {business.phone_secondary && (
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <Phone className="h-4 w-4 shrink-0" />
-                  <a href={telHref(business.phone_secondary)} className="text-foreground hover:underline">{business.phone_secondary}</a>
+                  <a href={phoneHref(business.phone_secondary)} className="text-foreground hover:underline">{formatPhone(business.phone_secondary)}</a>
                 </div>
               )}
               {business.email && (
@@ -827,7 +837,7 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
               )}
               <div className="flex items-start gap-2 text-muted-foreground">
                 <Clock className="mt-0.5 h-4 w-4 shrink-0" />
-                <span className="text-foreground">{hours[today] ?? "Closed today"}</span>
+                <span className="text-foreground">{hours[today] ? formatHours(hours[today]) : "Closed today"}</span>
               </div>
             </div>
             <div className="mt-4">

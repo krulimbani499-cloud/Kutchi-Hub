@@ -582,6 +582,7 @@ export type Database = {
       businesses: {
         Row: {
           address: string | null
+          area: string | null
           app_discount_label: string | null
           app_discount_percent: number | null
           app_discount_valid_until: string | null
@@ -625,6 +626,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          area?: string | null
           app_discount_label?: string | null
           app_discount_percent?: number | null
           app_discount_valid_until?: string | null
@@ -668,6 +670,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          area?: string | null
           app_discount_label?: string | null
           app_discount_percent?: number | null
           app_discount_valid_until?: string | null

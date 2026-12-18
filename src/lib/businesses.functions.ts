@@ -1450,6 +1450,8 @@ const businessFormSchema = z.object({
   category_id: z.string().uuid(),
   description: z.string().max(2000).optional(),
   address: z.string().max(500).optional(),
+  // The locality inside the city ("Vastral"). "" clears it; left out = untouched (see createBusiness / updateBusiness).
+  area: z.string().trim().max(120).optional(),
   city: z.string().max(120),
   state: z.string().max(120).optional(),
   pincode: z.string().max(20).optional(),
@@ -1544,6 +1546,8 @@ export const createBusiness = createServerFn({ method: "POST" })
       ...(coords ?? {}),
       owner_id: userId,
       status: "pending",
+      // Only sent when there is an area (an empty value is dropped from the request, so no `area` column is needed to save without one).
+      area: data.area || undefined,
       phone_secondary: data.phone_secondary || null,
       website: data.website || null,
       email: data.email || null,
@@ -1714,6 +1718,8 @@ export const updateBusiness = createServerFn({ method: "POST" })
       ...rest,
       slug,
       ...coordsPatch,
+      // undefined = untouched (dropped from the request); "" = clear the saved area.
+      area: rest.area === undefined ? undefined : rest.area || null,
       phone_secondary: rest.phone_secondary || null,
       website: rest.website || null,
       email: rest.email || null,

@@ -3,9 +3,17 @@ import { useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { queryOptions } from "@tanstack/react-query";
 import { getBusinessBySlug } from "@/lib/businesses.functions";
 import { BusinessDetail } from "@/components/business/BusinessDetail";
-import { plainPreview } from "@/lib/rich-text";
-import { BASE_URL, NOINDEX_META, SITE_NAME, absoluteUrl, breadcrumbLd, ldScript } from "@/lib/seo";
-import { businessTitle, citySlug, comboPath, openingHoursSpecs } from "@/lib/seo-landing";
+import { BASE_URL, NOINDEX_META, SITE_NAME, absoluteUrl, ldScript } from "@/lib/seo";
+import {
+  businessBreadcrumbLd,
+  businessFaqLd,
+  businessFaqs,
+  businessLd,
+  businessMetaDescription,
+  businessPageTitle,
+  type SeoBusiness,
+} from "@/lib/business-seo";
+import { listBusinessProducts } from "@/lib/products.functions";
 import { publicPhotoPath } from "@/lib/business-photos";
 import { renamedSlug } from "@/lib/renamed-slugs";
 import ogImage from "@/assets/kutchi-hub-og.jpg";
@@ -23,46 +31,25 @@ export const Route = createFileRoute("/business/$slug")({
   head: ({ params, loaderData }) => {
     const ld = loaderData as
       | {
-          business?: {
-            slug?: string;
-            name?: string;
-            city?: string;
-            state?: string;
-            pincode?: string;
-            address?: string;
-            phone?: string;
-            phone_secondary?: string | null;
-            description?: string;
-            featured_image?: string;
-            featured_image_url?: string;
-            latitude?: number | null;
-            longitude?: number | null;
-            hours?: Record<string, string> | null;
-            website?: string | null;
-            instagram_url?: string | null;
-            facebook_url?: string | null;
-            youtube_url?: string | null;
-            price_range?: string | null;
-            categories?: { name?: string; slug?: string } | null;
-          };
+          business?: SeoBusiness & { featured_image?: string; featured_image_url?: string };
           photos?: Array<{ url: string }>;
           avgRating?: number;
           reviewCount?: number;
           reviews?: Array<{ rating: number; review: string | null; created_at: string; profiles?: { display_name: string | null } | null }>;
+          /** Names of the business's products (when its plan and settings show them), for the description and the FAQ. */
+          productNames?: string[];
         }
       | undefined;
     const b = ld?.business;
     // Not found, awaiting review or failed to load: no canonical, no structured data, and not for search results.
     if (!b) return { meta: [{ title: `Business not found | ${SITE_NAME}` }, NOINDEX_META] };
-    const name = b?.name ?? params.slug.replace(/-/g, " ");
-    const city = b?.city ?? "";
-    const cat = b?.categories?.name ?? "";
+    const business: SeoBusiness = { ...b, name: b.name ?? params.slug.replace(/-/g, " ") };
+    const name = business.name;
     const rating = ld?.avgRating ?? 0;
     const reviewCount = ld?.reviewCount ?? 0;
-    const title = businessTitle(name, cat || "Business", city);
-    const desc = b?.description
-      ? plainPreview(String(b.description)).slice(0, 155) || `${name} on Kutchi Hub`
-      : `${name}${cat ? ` · ${cat}` : ""}${city ? ` in ${city}` : ""}. View reviews, hours, phone and directions on Kutchi Hub.`;
+    // "{Name}, {Area}, {City} – {Category} | Kutchi Hub" and a 150-160 character description, both built from the listing (see business-seo.ts).
+    const title = businessPageTitle(business);
+    const desc = businessMetaDescription(business, ld?.productNames);
     // The first photo (the cover, else the first of the gallery) as a full address that does not expire.
     const photoPath = publicPhotoPath(b.featured_image_url || b.featured_image || ld?.photos?.[0]?.url, 1200);
     // Only something that is an address (a stored value that is not a picture is left as it is, and would not load).
@@ -88,80 +75,38 @@ export const Route = createFileRoute("/business/$slug")({
       { name: "twitter:image", content: shareImage },
       { name: "twitter:image:alt", content: name },
     ];
-    const jsonLd: Record<string, unknown> = {
-      "@context": "https://schema.org",
-      "@type": "LocalBusiness",
-      name,
-      description: desc,
-      url,
-      address: b.address || city ? {
-        "@type": "PostalAddress",
-        streetAddress: b.address || undefined,
-        addressLocality: city || undefined,
-        addressRegion: b.state || undefined,
-        postalCode: b.pincode || undefined,
-        addressCountry: "IN",
-      } : undefined,
-      telephone: (() => {
-        const t = [b?.phone, b?.phone_secondary].filter((n): n is string => !!n);
-        return t.length === 0 ? undefined : t.length === 1 ? t[0] : t;
-      })(),
-      // Only a real photo of the business (never the site's own picture).
-      image: photo,
-    };
-    if (typeof b?.latitude === "number" && typeof b?.longitude === "number") {
-      jsonLd.geo = { "@type": "GeoCoordinates", latitude: b.latitude, longitude: b.longitude };
-    }
-    if (b?.price_range) {
-      jsonLd.priceRange = b.price_range;
-    }
-    const sameAs = [b?.website, b?.instagram_url, b?.facebook_url, b?.youtube_url].filter(
-      (u): u is string => typeof u === "string" && u.length > 0,
-    );
-    if (sameAs.length > 0) jsonLd.sameAs = sameAs;
-    // "9:00 AM - 1:00 PM, 3:00 PM - 8:00 PM" -> two 24-hour entries; "Closed" -> none (see openingHoursSpecs).
-    const specs = openingHoursSpecs(b?.hours);
-    if (specs.length > 0) jsonLd.openingHoursSpecification = specs;
-    if (reviewCount > 0 && rating > 0) {
-      jsonLd.aggregateRating = {
-        "@type": "AggregateRating",
-        ratingValue: rating,
-        bestRating: 5,
-        worstRating: 1,
-        reviewCount,
-      };
-    }
-    // The text of a review is in the `review` column; reviews with only stars are left out.
-    const topReviews = (ld?.reviews ?? []).filter((r) => r.review?.trim()).slice(0, 5);
-    if (topReviews.length > 0) {
-      jsonLd.review = topReviews.map((r) => ({
-        "@type": "Review",
-        reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 },
-        author: { "@type": "Person", name: r.profiles?.display_name ?? "Customer" },
-        reviewBody: r.review,
-        datePublished: r.created_at,
-      }));
-    }
+    const faqs = businessFaqs(business, { productNames: ld?.productNames });
+    const faqJsonLd = businessFaqLd(faqs);
     return {
       meta,
       links: [{ rel: "canonical", href: url }],
       scripts: [
-        ldScript(jsonLd),
-        ldScript(
-          breadcrumbLd([
-            { name: "Home", url: "/" },
-            // Home > Category > City, as on the page; the city step is the category inside that city.
-            ...(cat && b?.categories?.slug ? [{ name: cat, url: `/category/${b.categories.slug}` }] : []),
-            ...(city ? [{ name: city, url: b?.categories?.slug ? comboPath(city, b.categories.slug) : `/city/${citySlug(city)}` }] : []),
-            { name, url: path },
-          ]),
-        ),
+        // LocalBusiness (or the more specific type of its category), the breadcrumb trail shown on the page, and the FAQ shown on the page.
+        ldScript(businessLd({ business, url, image: photo, description: desc, avgRating: rating, reviewCount, reviews: ld?.reviews })),
+        ldScript(businessBreadcrumbLd(business, path)),
+        ...(faqJsonLd ? [ldScript(faqJsonLd)] : []),
       ],
     };
   },
   loader: async ({ context, params, location }) => {
     try {
-      return await context.queryClient.ensureQueryData(businessQueryOptions(params.slug));
+      const data = await context.queryClient.ensureQueryData(businessQueryOptions(params.slug));
+      // The product names go into the page description, the FAQ and its structured data, so they are read here (same key as the page's
+      // own products query: the page reuses it). Only when the page shows products at all; a failure only means no product names.
+      let productNames: string[] = [];
+      const business = data.business as { id: string; show_products?: boolean | null; plan_sections?: { products?: boolean } };
+      if (business.plan_sections?.products !== false && business.show_products !== false) {
+        try {
+          const rows = await context.queryClient.ensureQueryData({
+            queryKey: ["products", business.id],
+            queryFn: () => listBusinessProducts({ data: { businessId: business.id } }),
+          });
+          productNames = rows.map((r) => r.name).filter(Boolean);
+        } catch {
+          productNames = [];
+        }
+      }
+      return { ...data, productNames };
     } catch (error) {
       // A listing whose address was renamed: links that were already shared keep working (301, with the query string).
       const moved = isNotFound(error) ? renamedSlug(params.slug) : null;

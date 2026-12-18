@@ -45,6 +45,8 @@ const businessFormSchema = z.object({
   category_id: z.string().uuid("Select a category"),
   description: z.string().max(2000).optional(),
   address: z.string().max(500).optional(),
+  // The locality inside the city ("Vastral"): shown on the page and in its search-engine title. "" = clear the saved one.
+  area: z.string().trim().max(120, "Area is too long").optional(),
   city: z.string().min(1, "City is required").max(120),
   state: z.string().max(120).optional(),
   pincode: z.string().max(20).optional(),
@@ -109,6 +111,7 @@ export function BusinessForm({ categories, initial, photos = NO_PHOTOS, catalogA
     category_id: initial?.category_id ?? "",
     description: initial?.description ?? "",
     address: initial?.address ?? "",
+    area: initial?.area ?? "",
     city: initial?.city ?? "",
     state: initial?.state ?? "",
     pincode: initial?.pincode ?? "",
@@ -150,6 +153,8 @@ export function BusinessForm({ categories, initial, photos = NO_PHOTOS, catalogA
     try {
       const normalized = {
         ...form,
+        // Sent only when there is an area to save, or an old one to clear (so a save that never touches it needs no new column).
+        area: form.area.trim() || (initial?.area ? "" : undefined),
         app_discount_percent:
           form.app_discount_percent === "" ? undefined : Number(form.app_discount_percent),
         app_discount_label: form.app_discount_label || undefined,
@@ -331,6 +336,11 @@ export function BusinessForm({ categories, initial, photos = NO_PHOTOS, catalogA
           <Label htmlFor="city">City *</Label>
           <CityAutocomplete id="city" value={form.city} onChange={(city) => setForm((f) => ({ ...f, city }))} required />
           {errors.city && <p className="text-xs text-destructive">{errors.city}</p>}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="area">Area / locality (optional)</Label>
+          <Input id="area" placeholder="e.g. Vastral, Naroda, Maninagar" maxLength={120} value={form.area} onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))} />
+          {errors.area && <p className="text-xs text-destructive">{errors.area}</p>}
         </div>
         <div className="space-y-2">
           <Label htmlFor="state">State</Label>
