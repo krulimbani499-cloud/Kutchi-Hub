@@ -1,0 +1,148 @@
+import { useEffect, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { Copy, MessageCircle, Phone, Save } from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { ServiceIcon } from "@/components/travel/ServiceIcon";
+import { telHref, whatsappHref } from "@/lib/phone";
+import {
+  SERVICE_LABEL,
+  STATUS_LABEL,
+  TRAVEL_STATUSES,
+  adminReplyText,
+  copyDetailsText,
+  datesText,
+  paxText,
+  routeText,
+  timeAgo,
+  type TravelEnquiryRow,
+  type TravelStatus,
+} from "@/lib/travel";
+
+export const STATUS_STYLE: Record<TravelStatus, string> = {
+  new: "bg-[#ff6a00] text-white hover:bg-[#ff6a00]",
+  contacted: "bg-sky-100 text-sky-900 hover:bg-sky-100",
+  quoted: "bg-violet-100 text-violet-900 hover:bg-violet-100",
+  booked: "bg-emerald-100 text-emerald-900 hover:bg-emerald-100",
+  cancelled: "bg-muted text-muted-foreground hover:bg-muted",
+};
+
+export const TRAVEL_SELECT_CLASS =
+  "h-10 rounded-md border border-input bg-background px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
+
+export type TravelEnquiryPatch = { status?: TravelStatus; adminNotes?: string };
+
+/**
+ * One enquiry: details, status, internal notes and the one-tap actions (call, WhatsApp, copy). Used by the /admin "Travel" tab and by
+ * the /travel-admin partner panel; each passes its own `save` (the admin tab uses a server function, the partner panel the signed-in
+ * user's own Supabase session). `onSaved` refreshes the list.
+ */
+export function TravelEnquiryCard({
+  r,
+  save,
+  onSaved,
+}: {
+  r: TravelEnquiryRow;
+  save: (patch: TravelEnquiryPatch) => Promise<unknown>;
+  onSaved: () => void;
+}) {
+  const [notes, setNotes] = useState(r.adminNotes ?? "");
+  useEffect(() => setNotes(r.adminNotes ?? ""), [r.adminNotes]);
+
+  const update = useMutation({
+    mutationFn: save,
+    onSuccess: onSaved,
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save"),
+  });
+
+  const wa = whatsappHref(r.mobile, adminReplyText(r));
+  const notesChanged = notes.trim() !== (r.adminNotes ?? "");
+
+  return (
+    <Card data-travel-row data-status={r.status}>
+      <CardContent className="space-y-3 p-3 sm:p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-x-2 text-sm">
+              <ServiceIcon service={r.service} className="h-4 w-4 shrink-0 text-[#ff6a00]" />
+              <span className="font-bold text-foreground">{r.refCode}</span>
+              <span className="text-muted-foreground">· {SERVICE_LABEL[r.service].en}</span>
+              <span className="text-xs text-muted-foreground">· {timeAgo(r.createdAt)}</span>
+            </p>
+            <p className="mt-1 truncate text-base font-semibold text-foreground">{r.name}</p>
+            <p className="text-sm text-muted-foreground">{r.mobile}</p>
+          </div>
+          <Badge className={STATUS_STYLE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+        </div>
+
+        <div className="rounded-lg bg-muted/50 p-2.5 text-sm">
+          <p className="font-medium text-foreground">{routeText(r)}</p>
+          <p className="text-muted-foreground">
+            {datesText(r)} · {paxText(r.adults, r.children)}
+            {r.travelClass ? ` · ${r.travelClass}` : ""}
+          </p>
+          {r.notes && <p className="mt-1 whitespace-pre-wrap break-words text-foreground">“{r.notes}”</p>}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700">
+            <a href={telHref(r.mobile)} aria-label={`Call ${r.name}`}>
+              <Phone className="mr-1 h-4 w-4" /> Call
+            </a>
+          </Button>
+          {wa && (
+            <Button asChild size="sm" variant="outline">
+              <a href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${r.name}`}>
+                <MessageCircle className="mr-1 h-4 w-4" /> WhatsApp
+              </a>
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void navigator.clipboard.writeText(copyDetailsText(r)).then(
+                () => toast.success("Details copied"),
+                () => toast.error("Could not copy"),
+              );
+            }}
+          >
+            <Copy className="mr-1 h-4 w-4" /> Copy details
+          </Button>
+          <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+            Status
+            <select
+              aria-label={`Status of ${r.refCode}`}
+              className={TRAVEL_SELECT_CLASS}
+              value={r.status}
+              disabled={update.isPending}
+              onChange={(e) => update.mutate({ status: e.target.value as TravelStatus })}
+            >
+              {TRAVEL_STATUSES.map((s) => (
+                <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="flex items-end gap-2">
+          <Textarea
+            aria-label={`Admin notes for ${r.refCode}`}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            maxLength={2000}
+            rows={2}
+            placeholder="Internal notes (quote, PNR, what the customer said...)"
+            className="min-w-0 flex-1 text-sm"
+          />
+          <Button size="sm" variant="outline" disabled={!notesChanged || update.isPending} onClick={() => update.mutate({ adminNotes: notes.trim() })}>
+            <Save className="mr-1 h-4 w-4" /> Save
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

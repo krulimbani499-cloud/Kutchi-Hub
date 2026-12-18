@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -200,6 +201,9 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  // The Travel partner panel (/travel-admin) is a separate little app for an outside partner: none of the site's header, menus, footer,
+  // WhatsApp button, welcome screen or push registration around it.
+  const bare = useRouterState({ select: (s) => /^\/travel-admin(\/|$)/.test(s.location.pathname) });
 
   // Inside the apps: the app-like touch rules (styles.css, html[data-native]). The head script sets this before the first paint when the
   // native bridge is already there; this makes sure of it either way.
@@ -239,6 +243,17 @@ function RootComponent() {
       data.subscription.unsubscribe();
     };
   }, [queryClient, router]);
+
+  if (bare) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <LanguageProvider>
+          <Outlet />
+          <Toaster position="top-center" />
+        </LanguageProvider>
+      </QueryClientProvider>
+    );
+  }
 
   return (
     <QueryClientProvider client={queryClient}>

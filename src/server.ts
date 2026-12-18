@@ -30,6 +30,9 @@ const SECURITY_HEADERS: Record<string, string> = {
   "permissions-policy": "camera=(self), microphone=(self), geolocation=(self)",
 };
 
+/** The Travel partner panel is private: never indexed, never kept by a cache (the page also has a noindex meta tag). */
+const isPrivatePanel = (pathname: string) => /^\/travel-admin(\/|$)/.test(pathname);
+
 function stampBuild(response: Response): Response {
   if (!(response.headers.get("content-type") ?? "").toLowerCase().includes("text/html")) return response;
   const headers = new Headers(response.headers);
@@ -130,7 +133,14 @@ export default {
       if (target) return await proxyRequest(request, target);
 
       const handler = await getServerEntry();
-      const produce = async (req: Request) => stampBuild(withEdgeCacheHeader(req, await normalizeCatastrophicSsrResponse(await handler.fetch(req, env, ctx))));
+      const produce = async (req: Request) => {
+        const page = stampBuild(withEdgeCacheHeader(req, await normalizeCatastrophicSsrResponse(await handler.fetch(req, env, ctx))));
+        if (!isPrivatePanel(new URL(req.url).pathname)) return page;
+        const headers = new Headers(page.headers);
+        headers.set("x-robots-tag", "noindex, nofollow");
+        headers.set("cache-control", "private, no-store");
+        return new Response(page.body, { status: page.status, statusText: page.statusText, headers });
+      };
       const waitUntil = (p: Promise<unknown>) => ctx.waitUntil(p);
       // Listing pictures keep what their own answer says (a day); pages follow the profiles of cache-policy.ts.
       if (url.pathname.startsWith("/photo/")) {
