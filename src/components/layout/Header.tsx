@@ -56,7 +56,7 @@ export function Header({ hideSearch }: { hideSearch?: boolean } = {}) {
   return (
     <header data-site-header className="sticky top-0 z-50 w-full border-b border-border bg-white shadow-sm">
       <div className="mx-auto grid min-h-16 max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-2 py-2 sm:flex sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-0">
-        <Link to="/" className="flex min-w-0 shrink items-center gap-0 font-bold -ml-2 sm:-ml-1">
+        <Link to="/" className="flex min-w-0 shrink items-center gap-0 font-bold -ml-2 sm:-ml-1 sm:shrink-0">
           <img src={logoUrl} alt="Kutchi Hub" className="h-11 w-auto shrink-0 object-contain sm:h-12" />
           <span className="-ml-6 sm:-ml-8 whitespace-nowrap text-base min-[400px]:text-lg sm:text-2xl tracking-tight uppercase font-['Baloo_2',system-ui,sans-serif] font-extrabold">
             <span className="text-[#ff6a00]">KUTCHI</span> <span className="text-black">HUB</span>
@@ -64,7 +64,7 @@ export function Header({ hideSearch }: { hideSearch?: boolean } = {}) {
         </Link>
 
         <div className="hidden sm:ml-auto sm:flex shrink-0 items-center rounded-md border border-border sm:px-1 sm:py-1 text-sm text-foreground">
-          <CitySelector compact />
+          <CitySelector compact iconOnlyBelowLg />
         </div>
 
         {!hideHeaderSearch && (
@@ -105,10 +105,10 @@ export function Header({ hideSearch }: { hideSearch?: boolean } = {}) {
           </Button>
           {showPricing && (
             <>
-              <Button variant="ghost" size="sm" className="hidden sm:inline-flex" asChild>
+              <Button variant="ghost" size="sm" className="hidden lg:inline-flex" asChild>
                 <Link to="/pricing">{t("nav.pricing")}</Link>
               </Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8 sm:hidden" asChild title={t("nav.pricing")}>
+              <Button variant="ghost" size="icon" className="h-8 w-8 lg:hidden" asChild title={t("nav.pricing")}>
                 <Link to="/pricing" aria-label={t("nav.pricing")}>
                   <Tag className="h-5 w-5" />
                 </Link>
@@ -116,16 +116,22 @@ export function Header({ hideSearch }: { hideSearch?: boolean } = {}) {
             </>
           )}
           {/* Travel Booking (phones have it in the bottom bar) */}
-          <Button variant="ghost" size="sm" className="hidden sm:inline-flex" asChild>
+          <Button variant="ghost" size="sm" className="hidden lg:inline-flex" asChild>
             <Link to="/travel" data-header-travel>
               <Plane className="mr-1 h-4 w-4 text-[#ff6a00]" />
               {t("nav.travel")}
             </Link>
           </Button>
-          <Button variant="ghost" size="sm" className="hidden sm:inline-flex" asChild>
+          {/* Tablets (640-1023px): icon only, so the row never runs into the logo. */}
+          <Button variant="ghost" size="icon" className="hidden sm:inline-flex lg:hidden" asChild title={t("nav.travel")}>
+            <Link to="/travel" aria-label={t("nav.travel")}>
+              <Plane className="h-5 w-5 text-[#ff6a00]" />
+            </Link>
+          </Button>
+          <Button variant="ghost" size="sm" className="hidden lg:inline-flex" asChild>
             <Link to="/about">{t("nav.about")}</Link>
           </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8 sm:hidden" asChild title={t("nav.about")}>
+          <Button variant="ghost" size="icon" className="h-8 w-8 lg:hidden" asChild title={t("nav.about")}>
             <Link to="/about" aria-label={t("nav.about")}>
               <Info className="h-5 w-5" />
             </Link>
@@ -146,10 +152,10 @@ export function Header({ hideSearch }: { hideSearch?: boolean } = {}) {
                   <NotificationsBell />
                   {isAdmin && (
                     <>
-                      <Button variant="ghost" size="sm" className="hidden sm:inline-flex" asChild>
+                      <Button variant="ghost" size="sm" className="hidden lg:inline-flex" asChild>
                         <Link to="/admin">{t("nav.admin")}</Link>
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 sm:hidden" asChild title={t("nav.admin")}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 lg:hidden" asChild title={t("nav.admin")}>
                         <Link to="/admin" aria-label={t("nav.admin")}>
                           <Shield className="h-5 w-5 text-[#ff6a00]" />
                         </Link>
@@ -163,7 +169,7 @@ export function Header({ hideSearch }: { hideSearch?: boolean } = {}) {
                       </Link>
                     </Button>
                   )}
-                  <Button variant="ghost" size="sm" className="hidden sm:inline-flex" asChild>
+                  <Button variant="ghost" size="sm" className="hidden lg:inline-flex" asChild>
                     {isAdmin ? (
                       <Link to="/dashboard">
                         <User className="mr-1 h-4 w-4" />
@@ -186,12 +192,14 @@ export function Header({ hideSearch }: { hideSearch?: boolean } = {}) {
                     size="sm"
                     onClick={() => signOut()}
                     className="hidden sm:inline-flex"
+                    aria-label={t("nav.signOut")}
+                    title={t("nav.signOut")}
                   >
-                    <LogOut className="mr-1 h-4 w-4" />
-                    {t("nav.signOut")}
+                    <LogOut className="h-4 w-4 lg:mr-1" />
+                    <span className="hidden lg:inline">{t("nav.signOut")}</span>
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 sm:hidden" asChild>
-                    <Link to={isAdmin || hasListings ? "/dashboard" : "/business/new"}>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 lg:hidden" asChild>
+                    <Link to={isAdmin || hasListings ? "/dashboard" : "/business/new"} aria-label={isAdmin ? t("nav.listings") : hasListings ? t("nav.myListings") : t("nav.listBusiness")}>
                       <User className="h-5 w-5" />
                     </Link>
                   </Button>

@@ -25,9 +25,11 @@ import { cn } from "@/lib/utils";
 interface CitySelectorProps {
   className?: string;
   compact?: boolean;
+  /** Header on tablets: below 1024px only the icon (and the arrow) shows, so the button never crowds the logo. */
+  iconOnlyBelowLg?: boolean;
 }
 
-export function CitySelector({ className, compact }: CitySelectorProps) {
+export function CitySelector({ className, compact, iconOnlyBelowLg }: CitySelectorProps) {
   const { city, area, allLocations, setCity, setAllLocations } = useCity();
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -121,11 +123,15 @@ export function CitySelector({ className, compact }: CitySelectorProps) {
     }
   }
 
+  const label = allLocations ? t("loc.all") : city ? cityLabel(city, area?.name) : "Select city";
+
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
+          aria-label={iconOnlyBelowLg ? label : undefined}
+          title={iconOnlyBelowLg ? label : undefined}
           size={compact ? "sm" : "default"}
           className={cn(
             "gap-1.5 font-medium text-foreground hover:bg-accent",
@@ -135,9 +141,12 @@ export function CitySelector({ className, compact }: CitySelectorProps) {
           {allLocations ? <Globe className="h-4 w-4 text-primary" /> : <MapPin className="h-4 w-4 text-primary" />}
           <span
             data-city-label
-            className={compact ? (allLocations ? "max-w-[13ch] truncate" : area ? "max-w-[18ch] truncate" : "max-w-[9ch] truncate") : area ? "max-w-[22ch] truncate" : "max-w-[14ch] truncate"}
+            className={cn(
+              compact ? (allLocations ? "max-w-[13ch] truncate" : area ? "max-w-[18ch] truncate" : "max-w-[9ch] truncate") : area ? "max-w-[22ch] truncate" : "max-w-[14ch] truncate",
+              iconOnlyBelowLg && "hidden lg:inline",
+            )}
           >
-            {allLocations ? t("loc.all") : city ? cityLabel(city, area?.name) : "Select city"}
+            {label}
           </span>
           <ChevronDown className="h-3.5 w-3.5 opacity-60" />
         </Button>
