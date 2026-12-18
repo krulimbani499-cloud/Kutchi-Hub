@@ -22,7 +22,6 @@ import logoIcon from "@/assets/kutchi-hub-logo.png";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { CHUNK_RELOAD_HEAD_SCRIPT, canAutoReload, isChunkLoadError, reloadJustStarted, reloadOnceForChunkError } from "@/lib/chunk-reload";
 import { reportClientError } from "@/lib/client-error";
-import { ADSENSE_CLIENT, loadAdSenseAfterHydration } from "@/lib/adsense";
 import { SITE_NAME } from "@/lib/seo";
 import { APP_STORE_ID } from "@/lib/contact";
 import { ComingSoonGate } from "@/components/ComingSoonGate";
@@ -119,8 +118,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Kutchi Hub — Kutchi Patel Samaj Business Directory" },
       { name: "description", content: "Kutchi Hub — Kutchi Patel Samaj's business directory. Find trusted local businesses in Dahegam, Naroda, Kapadvanj and across India." },
       { name: "author", content: "Kutchi Hub" },
-      // Google AdSense ownership (public publisher id; also /ads.txt). The AdSense script itself loads after hydration: src/lib/adsense.ts.
-      { name: "google-adsense-account", content: ADSENSE_CLIENT },
       { name: "google-site-verification", content: "MQzK7pzfxlreZYVwzU_wgDRGwj70BJ1xBgc6O2aOHds" },
       { property: "og:site_name", content: SITE_NAME },
       { property: "og:locale", content: "en_IN" },
@@ -188,6 +185,8 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
+        {/* Google AdSense: site verification / ownership snippet (public publisher id). No ad units on the site yet. */}
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9506020482044432" crossOrigin="anonymous" />
       </head>
       <body>
         {children}
@@ -212,9 +211,6 @@ function RootComponent() {
       /* noop */
     }
   }, []);
-
-  // Google AdSense: added after the page has loaded and hydrated (a script in <head> can break hydration: src/lib/adsense.ts).
-  useEffect(() => loadAdSenseAfterHydration(), []);
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
