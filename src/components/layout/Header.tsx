@@ -31,6 +31,16 @@ export function Header({ hideSearch }: { hideSearch?: boolean } = {}) {
   const [search, setSearch] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [hasListings, setHasListings] = useState(false);
+  // Tablets and small laptops (640-1099px): the search box is narrow (at 1024px "Search businesses..." would be cut off), so its
+  // placeholder is the short "Search…" there. Phones have a full-width row and keep the long one.
+  const [shortPlaceholder, setShortPlaceholder] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 640px) and (max-width: 1099px)");
+    const update = () => setShortPlaceholder(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,7 +65,7 @@ export function Header({ hideSearch }: { hideSearch?: boolean } = {}) {
 
   return (
     <header data-site-header className="sticky top-0 z-50 w-full border-b border-border bg-white shadow-sm">
-      <div className="mx-auto grid min-h-16 max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-2 py-2 sm:flex sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-0">
+      <div className="mx-auto grid min-h-16 max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-2 py-2 sm:flex sm:flex-nowrap sm:gap-2 sm:px-4 sm:py-0 lg:gap-3">
         <Link to="/" className="flex min-w-0 shrink items-center gap-0 font-bold -ml-2 sm:-ml-1 sm:shrink-0">
           <img src={logoUrl} alt="Kutchi Hub" className="h-11 w-auto shrink-0 object-contain sm:h-12" />
           <span className="-ml-6 sm:-ml-8 whitespace-nowrap text-base min-[400px]:text-lg sm:text-2xl tracking-tight uppercase font-['Baloo_2',system-ui,sans-serif] font-extrabold">
@@ -80,7 +90,7 @@ export function Header({ hideSearch }: { hideSearch?: boolean } = {}) {
           >
             <Input
               type="search"
-              placeholder="Search businesses..."
+              placeholder={shortPlaceholder ? "Search…" : "Search businesses..."}
               aria-label={t("nav.search")}
               className="h-10 min-w-0 flex-1 border-0 bg-transparent px-3 text-sm shadow-none focus-visible:ring-0"
               value={search}
@@ -96,19 +106,19 @@ export function Header({ hideSearch }: { hideSearch?: boolean } = {}) {
           </form>
         )}
 
-        <div className="flex shrink-0 items-center gap-0.5 sm:ml-0 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-0.5 sm:ml-0 sm:gap-1 lg:gap-2">
           <LanguageSelector compact />
-          <Button variant="ghost" size="icon" className="hidden sm:flex" asChild>
+          <Button variant="ghost" size="icon" className="hidden lg:flex" asChild>
             <Link to="/categories" title={t("nav.categories")}>
               <Menu className="h-5 w-5" />
             </Link>
           </Button>
           {showPricing && (
             <>
-              <Button variant="ghost" size="sm" className="hidden lg:inline-flex" asChild>
+              <Button variant="ghost" size="sm" className="hidden sm:inline-flex" asChild>
                 <Link to="/pricing">{t("nav.pricing")}</Link>
               </Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8 lg:hidden" asChild title={t("nav.pricing")}>
+              <Button variant="ghost" size="icon" className="h-8 w-8 sm:hidden" asChild title={t("nav.pricing")}>
                 <Link to="/pricing" aria-label={t("nav.pricing")}>
                   <Tag className="h-5 w-5" />
                 </Link>
