@@ -46,7 +46,21 @@ const homeQueryOptions = (city?: string, at?: { lat: number; lng: number } | nul
   queryOptions({
     queryKey: ["home", city ?? null, at ? [at.lat, at.lng] : null],
     queryFn: () => getHomeData({ data: { city, lat: at?.lat, lng: at?.lng } }),
+    retry: 2,
+    retryDelay: 1000,
   });
+
+// Shown in place of a loading skeleton when getHomeData failed (after its retries).
+function HomeLoadError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-6 text-center">
+      <p className="text-sm text-muted-foreground">Could not load businesses</p>
+      <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  );
+}
 
 const HOME_TITLE = "Kutchi Hub — Find Local Businesses, Reviews & Contacts";
 // 150-160 characters, naming the cities with the most businesses.
@@ -86,7 +100,7 @@ function HomePage() {
   const { city, coords: cityCoords, area } = useCity();
   const t = useT();
   const areaAt = useMemo(() => (area ? { lat: Math.round(area.lat * 1000) / 1000, lng: Math.round(area.lng * 1000) / 1000 } : null), [area]);
-  const { data: home } = useQuery(homeQueryOptions(city ?? undefined, areaAt));
+  const { data: home, isError, refetch } = useQuery(homeQueryOptions(city ?? undefined, areaAt));
   const [search, setSearch] = useState("");
 
   const navigate = useNavigate();
@@ -228,11 +242,15 @@ function HomePage() {
             ))}
           </HorizontalCardRow>
         ) : !home ? (
-          <HorizontalCardRow>
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-64 animate-pulse rounded-xl bg-muted" />
-            ))}
-          </HorizontalCardRow>
+          isError ? (
+            <HomeLoadError onRetry={() => void refetch()} />
+          ) : (
+            <HorizontalCardRow>
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-64 animate-pulse rounded-xl bg-muted-foreground/10" />
+              ))}
+            </HorizontalCardRow>
+          )
         ) : (
           (() => {
             const empty = (
@@ -269,10 +287,12 @@ function HomePage() {
                 ))}
                 <CategoriesViewAllTile />
               </HorizontalCardRow>
+            ) : isError ? (
+              <HomeLoadError onRetry={() => void refetch()} />
             ) : (
               <HorizontalCardRow variant="tiles">
                 {Array.from({ length: 10 }).map((_, i) => (
-                  <div key={i} className="h-[84px] animate-pulse rounded-xl bg-muted md:h-[104px]" />
+                  <div key={i} className="h-[84px] animate-pulse rounded-xl bg-muted-foreground/10 md:h-[104px]" />
                 ))}
               </HorizontalCardRow>
             )}
@@ -308,11 +328,15 @@ function HomePage() {
               <span className="text-xs font-medium text-muted-foreground">{t("home.premiumPartners")}</span>
             </div>
             {/* No per-card scroll-reveal (delayMs): cards off-screen to the right would stay invisible until swiped to. */}
-            <HorizontalCardRow>
-              {home
-                ? home.platinumSpotlight.map((business) => <BusinessCard key={business.id} business={business} areaName={area?.name} />)
-                : Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-64 animate-pulse rounded-xl bg-muted" />)}
-            </HorizontalCardRow>
+            {!home && isError ? (
+              <HomeLoadError onRetry={() => void refetch()} />
+            ) : (
+              <HorizontalCardRow>
+                {home
+                  ? home.platinumSpotlight.map((business) => <BusinessCard key={business.id} business={business} areaName={area?.name} />)
+                  : Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-64 animate-pulse rounded-xl bg-muted-foreground/10" />)}
+              </HorizontalCardRow>
+            )}
           </div>
         </ScrollReveal>
       )}
