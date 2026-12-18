@@ -27,6 +27,7 @@ import { BusinessFilterBar, NoBusinessMatch, useBusinessFilters } from "@/compon
 import { RewardsCard } from "@/components/gamification/RewardsCard";
 import { ReferralCard } from "@/components/gamification/ReferralCard";
 import { MyTravelEnquiries } from "@/components/travel/MyTravelEnquiries";
+import { TravelAdminPanel } from "@/components/travel-admin/TravelAdminPanel";
 import { telHref, whatsappHref } from "@/lib/phone";
 
 const dashboardQueryOptions = queryOptions({
@@ -46,15 +47,19 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       { name: "description", content: "Manage your business listings and claims." },
     ],
   }),
-  // ?tab=travel opens "My travel enquiries" (the link on the travel success screen).
-  validateSearch: (search: Record<string, unknown>): { tab?: "travel" } => (search.tab === "travel" ? { tab: "travel" } : {}),
+  // ?tab=travel opens "My travel enquiries" (the link on the travel success screen); ?tab=travel-desk opens the staff "Travel Enquiries"
+  // tab (only for travel partners / admins: anybody else just gets the first tab).
+  validateSearch: (search: Record<string, unknown>): { tab?: "travel" | "travel-desk" } =>
+    search.tab === "travel" || search.tab === "travel-desk" ? { tab: search.tab } : {},
   loader: ({ context }) => context.queryClient.ensureQueryData(dashboardQueryOptions),
   component: DashboardPage,
 });
 
 function DashboardPage() {
   const { data, refetch } = useSuspenseQuery(dashboardQueryOptions);
-  const { tab: initialTab } = Route.useSearch();
+  const { tab: requestedTab } = Route.useSearch();
+  const { user } = Route.useRouteContext();
+  const initialTab = requestedTab === "travel-desk" && !data.canManageTravel ? undefined : requestedTab;
   const { data: enquiries = [], refetch: refetchEnquiries } = useQuery(enquiriesQueryOptions);
   const archiveFn = useServerFn(adminSetBusinessStatus);
   const updateClaimFn = useServerFn(updateClaimStatus);
@@ -155,6 +160,12 @@ It will disappear from the website. Its subscription and payment history are kep
             <Plane className="mr-1 h-4 w-4" />
             My Travel Enquiries
           </TabsTrigger>
+          {data.canManageTravel && (
+            <TabsTrigger value="travel-desk" data-travel-desk-tab>
+              <span aria-hidden className="mr-1">✈️</span>
+              Travel Enquiries
+            </TabsTrigger>
+          )}
           <TabsTrigger value="rewards">
             <Gift className="mr-1 h-4 w-4" />
             Rewards & Referrals
@@ -419,6 +430,13 @@ It will disappear from the website. Its subscription and payment history are kep
         <TabsContent value="travel">
           <MyTravelEnquiries />
         </TabsContent>
+
+        {data.canManageTravel && (
+          <TabsContent value="travel-desk">
+            {/* The customers' enquiries for the travel desk (not the same as "My Travel Enquiries", the owner's own bookings). */}
+            <TravelAdminPanel embedded userId={user.id} email={user.email ?? ""} />
+          </TabsContent>
+        )}
 
         <TabsContent value="rewards">
           <div className="grid gap-6 md:grid-cols-2">

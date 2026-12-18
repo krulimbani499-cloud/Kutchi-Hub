@@ -2025,9 +2025,13 @@ export const getDashboard = createServerFn({ method: "GET" })
     const supabase = context.supabase;
     const userId = context.userId;
 
-    const [{ data: isAdmin }, { data: isOwner }] = await Promise.all([
+    const [{ data: isAdmin }, { data: isOwner }, { data: isTravelAdmin }] = await Promise.all([
       supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
       supabase.rpc("has_role", { _user_id: userId, _role: "business_owner" }),
+      // The travel partner role (supabase/pending/travel-admin). Until that SQL has run the value does not exist in the enum, the call
+      // answers with an error and `data` is null = "no": it can never break the dashboard. The generated enum type does not list the
+      // value yet, hence the cast.
+      supabase.rpc("has_role", { _user_id: userId, _role: "travel_admin" as unknown as "admin" }),
     ]);
 
     const baseCols =
@@ -2128,7 +2132,10 @@ export const getDashboard = createServerFn({ method: "GET" })
       businessName: (c as unknown as { businesses: { name: string } | null }).businesses?.name ?? "",
     }));
 
-    return { businesses: typedBusinesses, claims: typedClaims, isAdmin: !!isAdmin, isOwner: !!isOwner };
+    // Decided HERE (server, has_role), not in the browser: the dashboard shows the "Travel Enquiries" tab only when this is true. The
+    // enquiries themselves are protected again by the database rules (RLS) for whoever asks.
+    const canManageTravel = !!isAdmin || !!isTravelAdmin;
+    return { businesses: typedBusinesses, claims: typedClaims, isAdmin: !!isAdmin, isOwner: !!isOwner, canManageTravel };
   });
 
 export const updateClaimStatus = createServerFn({ method: "POST" })

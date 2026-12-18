@@ -45,8 +45,23 @@ async function saveEnquiry(userId: string, id: string, patch: TravelEnquiryPatch
   if (!data || data.length === 0) throw new Error("Could not update (not allowed or not found)");
 }
 
-/** The partner's whole page: header (name + logout) and the enquiries. Shows nothing from the rest of Kutchi Hub. */
-export function TravelAdminPanel({ userId, email, onSignOut }: { userId: string; email: string; onSignOut: () => Promise<void> }) {
+/**
+ * The travel enquiries: list, status filter, search, status, notes, call / WhatsApp, CSV.
+ * - /travel-admin: the partner's whole page, with its own header (name + Logout).
+ * - `embedded` (the owner dashboard's "Travel Enquiries" tab): the same panel without that header and without Logout; the dashboard
+ *   has its own. Only the dashboard decides who gets to see it (server-side has_role); the database rules decide what it can read.
+ */
+export function TravelAdminPanel({
+  userId,
+  email = "",
+  onSignOut,
+  embedded = false,
+}: {
+  userId: string;
+  email?: string;
+  onSignOut?: () => Promise<void>;
+  embedded?: boolean;
+}) {
   const qc = useQueryClient();
   const { data, isPending, isError, error, refetch, isFetching } = useQuery({
     queryKey: LIST_KEY,
@@ -79,11 +94,15 @@ export function TravelAdminPanel({ userId, email, onSignOut }: { userId: string;
 
   const logout = async () => {
     qc.removeQueries({ queryKey: LIST_KEY });
-    await onSignOut();
+    await onSignOut?.();
   };
 
+  // Inside the dashboard the site already has its <main>.
+  const Body = embedded ? "div" : "main";
+
   return (
-    <div className="min-h-screen">
+    <div className={embedded ? undefined : "min-h-screen"}>
+      {!embedded && (
       <header className="sticky top-0 z-20 border-b border-white/70 bg-white/70 backdrop-blur-xl">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -98,8 +117,9 @@ export function TravelAdminPanel({ userId, email, onSignOut }: { userId: string;
           </Button>
         </div>
       </header>
+      )}
 
-      <main className="mx-auto max-w-4xl space-y-4 px-4 py-5">
+      <Body className={embedded ? "space-y-4" : "mx-auto max-w-4xl space-y-4 px-4 py-5"}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold text-foreground">Travel enquiries</h2>
@@ -118,7 +138,7 @@ export function TravelAdminPanel({ userId, email, onSignOut }: { userId: string;
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <ListSearchInput value={search} onChange={setSearch} placeholder="Search name or phone" className="min-w-[180px] flex-1" />
+          <ListSearchInput value={search} onChange={setSearch} placeholder="Name or phone" className="min-w-[150px] flex-1" />
           <select aria-label="Filter by status" className={TRAVEL_SELECT_CLASS} value={status} onChange={(e) => setStatus(e.target.value as TravelStatus | "all")}>
             <option value="all">All statuses</option>
             {TRAVEL_STATUSES.map((s) => (
@@ -159,7 +179,7 @@ export function TravelAdminPanel({ userId, email, onSignOut }: { userId: string;
             ))}
           </div>
         )}
-      </main>
+      </Body>
     </div>
   );
 }
