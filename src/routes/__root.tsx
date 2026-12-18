@@ -21,6 +21,7 @@ import { applyReferralCode } from "@/lib/referrals.functions";
 import appCss from "../styles.css?url";
 import logoIcon from "@/assets/kutchi-hub-logo.png";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { TRAVEL_ADMIN_ARRIVAL_SCRIPT } from "@/lib/travel-admin";
 import { CHUNK_RELOAD_HEAD_SCRIPT, canAutoReload, isChunkLoadError, reloadJustStarted, reloadOnceForChunkError } from "@/lib/chunk-reload";
 import { reportClientError } from "@/lib/client-error";
 import { SITE_NAME } from "@/lib/seo";
@@ -158,6 +159,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // Stale-chunk recovery (src/lib/chunk-reload.ts): runs before the app, so it works even when the app's own files are gone after a
       // deploy. One hard reload at most every 30 s.
       { children: CHUNK_RELOAD_HEAD_SCRIPT },
+      // /travel-admin: note at once that a password-reset link was opened (the Supabase client strips its #fragment early).
+      { children: TRAVEL_ADMIN_ARRIVAL_SCRIPT },
       // Inside the iOS app: mark <html> before the page paints, so payment-related parts marked data-ios-hide never flash.
       // Inside either app (data-native): the app-like touch rules in styles.css (no text selection on buttons, no edge bounce).
       // iOS app also gets its viewport-fit=cover tag here (same as markIosDocument), so nothing jumps after the first paint.

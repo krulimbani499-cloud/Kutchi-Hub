@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { TravelAdminLogin } from "@/components/travel-admin/TravelAdminLogin";
+import { TravelAdminNewPassword } from "@/components/travel-admin/TravelAdminNewPassword";
 import { TravelAdminPanel } from "@/components/travel-admin/TravelAdminPanel";
 import { useTravelAdminSession } from "@/hooks/useTravelAdminSession";
 
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/travel-admin")({
 });
 
 function TravelAdminPage() {
-  const { state, signIn, signOut } = useTravelAdminSession();
+  const { state, signIn, signOut, requestReset, setNewPassword } = useTravelAdminSession();
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#fff7ef] via-white to-[#fff1e0]">
       {state.status === "loading" && (
@@ -25,7 +26,10 @@ function TravelAdminPage() {
           <Loader2 className="h-6 w-6 animate-spin" />
         </div>
       )}
-      {state.status === "signed-out" && <TravelAdminLogin notice={state.notice} onSignIn={signIn} />}
+      {state.status === "signed-out" && (
+        <TravelAdminLogin notice={state.notice} startInForgot={state.openForgot} onSignIn={signIn} onRequestReset={requestReset} />
+      )}
+      {state.status === "recovery" && <TravelAdminNewPassword email={state.email} onSubmit={setNewPassword} onCancel={signOut} />}
       {state.status === "allowed" && <TravelAdminPanel userId={state.userId} email={state.email} onSignOut={signOut} />}
     </div>
   );
