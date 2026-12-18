@@ -11,6 +11,7 @@ import { isOpenNow, hasAnyHours } from "@/lib/business-hours";
 import { isDiscountActive } from "@/lib/india-date";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
+import { telHref, whatsappHref } from "@/lib/phone";
 import { useDiwali } from "@/hooks/useDiwali";
 import { useT } from "@/lib/i18n";
 import { mentionsArea } from "@/lib/area";
@@ -54,12 +55,8 @@ export function BusinessCard({ business, delayMs, priority = false, areaName = n
   const openState = mounted ? isOpenNow(business.hours) : null;
   const isOpen = openState === true;
   const discountActive = isDiscountActive(business.app_discount_percent, business.app_discount_valid_until);
-  const cleanPhone = business.phone?.replace(/[^\d+]/g, "") ?? "";
-  const waHref = cleanPhone
-    ? `https://wa.me/${cleanPhone.replace(/^\+/, "")}?text=${encodeURIComponent(
-        `Hi, I found ${business.name} on Kutchi Hub. `,
-      )}`
-    : "";
+  // wa.me/919825020630 whatever way the number was typed (spaces, dashes, a leading 0 or +, no country code).
+  const waHref = whatsappHref(business.phone, `Hi, I found ${business.name} on Kutchi Hub. `) ?? "";
 
   return (
     <div
@@ -183,7 +180,7 @@ export function BusinessCard({ business, delayMs, priority = false, areaName = n
             className="flex-1 px-2 text-xs sm:text-sm"
             onClick={(e) => {
               e.preventDefault();
-              window.location.href = `tel:${business.phone}`;
+              window.location.href = telHref(business.phone ?? "");
             }}
             disabled={!business.phone}
           >

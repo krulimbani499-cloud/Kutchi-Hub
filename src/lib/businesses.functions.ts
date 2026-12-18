@@ -21,7 +21,7 @@ import { compareCategoryName } from "./category-sort";
 import { canonicalCityName } from "./geolocation";
 import { resolveCoords } from "./coords.server";
 import { cityKey, haversineKm } from "./places";
-import { isOpenNow, wallClockDate } from "./business-hours";
+import { isOpenNow } from "./business-hours";
 import { buildDirectory, type Directory, type DirectoryCategory, type DirectoryRow } from "./directory";
 import { citySlug, parseKeywords, pickCityName } from "./seo-landing";
 import { cleanSearchTerm, compareTop, matchedIn, matchesTerm, pickHasNames, visibleMatches, type ShowSwitches } from "./all-business";
@@ -187,8 +187,7 @@ async function runSearchBusinesses(data: z.infer<typeof searchSchema>) {
       let out = list;
       if ((data.minRating ?? 0) > 0) out = out.filter((b) => b.avgRating >= data.minRating!);
       if (data.openNow) {
-        const clock = wallClockDate("Asia/Kolkata");
-        out = out.filter((b) => isOpenNow(b.hours, clock) === true);
+        out = out.filter((b) => isOpenNow(b.hours) === true);
       }
       if (data.sort === "rating") out = [...out].sort((a, b) => b.avgRating - a.avgRating);
       // Nearest first; a business without a location goes last.
@@ -470,7 +469,6 @@ async function runSearchAllBusinesses(data: z.infer<typeof allBusinessSchema>) {
 
     const here = data.lat !== undefined && data.lng !== undefined ? { lat: data.lat, lng: data.lng } : null;
     const today = new Date().toISOString().slice(0, 10);
-    const clock = data.openNow ? wallClockDate("Asia/Kolkata") : null;
     const rated = matching.map(({ business_reviews, latitude, longitude, ...b }) => {
       const reviews = business_reviews ?? [];
       const sum = reviews.reduce((total, r) => total + r.rating, 0);
@@ -492,7 +490,7 @@ async function runSearchAllBusinesses(data: z.infer<typeof allBusinessSchema>) {
       if (data.verified && !b.verified) return false;
       if (data.hasDiscount && !((b.app_discount_percent ?? 0) > 0 && (!b.app_discount_valid_until || b.app_discount_valid_until >= today))) return false;
       if ((data.minRating ?? 0) > 0 && b.avgRating < data.minRating!) return false;
-      if (clock && isOpenNow(b.hours, clock) !== true) return false;
+      if (data.openNow && isOpenNow(b.hours) !== true) return false;
       return true;
     });
     const spellings = new Map<string, Map<string, number>>();

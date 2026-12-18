@@ -3,6 +3,7 @@
 // server-rendered page, its <head> and the JSON-LD always agree, and the wording can be tested on its own.
 import { BASE_URL, SITE_NAME, breadcrumbLd, faqLd, itemListLd, ldScript, type Crumb } from "./seo";
 import { tierGroup, tierLabel } from "./all-business";
+import { shiftMinutes, splitShift } from "./business-hours";
 
 // ---------------------------------------------------------------- slugs
 
@@ -399,30 +400,6 @@ export function landingHead(o: { copy: LandingCopy; path: string; empty: boolean
 
 // ---------------------------------------------------------------- business page
 
-/** "9:00 AM", "9am", "21:00", "9" -> minutes after midnight; null when it is not a time. */
-export function toMinutes(raw: string): number | null {
-  const m = raw.trim().toLowerCase().replace(/\s+/g, "").match(/^(\d{1,2})(?::(\d{2}))?(am|pm)?$/);
-  if (!m) return null;
-  let h = parseInt(m[1], 10);
-  const min = m[2] ? parseInt(m[2], 10) : 0;
-  if (m[3] === "am" && h === 12) h = 0;
-  if (m[3] === "pm" && h !== 12) h += 12;
-  return h > 23 || min > 59 ? null : h * 60 + min;
-}
-
-/**
- * Opening and closing minute of one shift. "9:00 - 8:00" (no AM / PM, a morning start, an end that is not after the start) is
- * 9 AM to 8 PM, as a shop that opens in the morning closes in the evening; every other range is read as written.
- */
-export function shiftMinutes(startRaw: string, endRaw: string): [number, number] | null {
-  const a = toMinutes(startRaw);
-  const b = toMinutes(endRaw);
-  if (a === null || b === null) return null;
-  const marked = (t: string) => /(am|pm)\s*$/i.test(t.trim());
-  if (!marked(startRaw) && !marked(endRaw) && a <= 12 * 60 && b <= a && b < 12 * 60) return [a, b + 12 * 60];
-  return [a, b];
-}
-
 const hhmm = (mins: number) => `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
 
 const DAYS: Record<string, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
@@ -443,9 +420,8 @@ export function openingHoursSpecs(hours: unknown): Array<{ "@type": "OpeningHour
       continue;
     }
     for (const shift of text.split(",")) {
-      const parts = shift.split(/\s*(?:-|–|—|\bto\b)\s*/i).filter(Boolean);
-      if (parts.length !== 2) continue;
-      const range = shiftMinutes(parts[0], parts[1]);
+      const ends = splitShift(shift);
+      const range = ends ? shiftMinutes(ends[0], ends[1]) : null;
       if (!range) continue;
       out.push({ "@type": "OpeningHoursSpecification", dayOfWeek: day, opens: hhmm(range[0]), closes: hhmm(range[1] % 1440) });
     }

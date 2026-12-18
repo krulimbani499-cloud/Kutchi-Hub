@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Calendar, MapPin, ExternalLink, Phone } from "lucide-react";
 import { BASE_URL } from "@/lib/seo";
+import { telHref } from "@/lib/phone";
 
 const eventsQueryOptions = queryOptions({
   queryKey: ["public-events"],
@@ -102,7 +103,7 @@ function EventCard({ event, past }: { event: any; past?: boolean }) {
         )}
         <div className="mt-3 flex flex-wrap gap-3 text-sm">
           {event.contact && (
-            <a href={`tel:${event.contact}`} className="inline-flex items-center gap-1 text-primary hover:underline">
+            <a href={telHref(event.contact)} className="inline-flex items-center gap-1 text-primary hover:underline">
               <Phone className="h-3.5 w-3.5" /> {event.contact}
             </a>
           )}

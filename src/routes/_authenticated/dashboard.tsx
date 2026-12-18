@@ -27,6 +27,7 @@ import { BusinessFilterBar, NoBusinessMatch, useBusinessFilters } from "@/compon
 import { RewardsCard } from "@/components/gamification/RewardsCard";
 import { ReferralCard } from "@/components/gamification/ReferralCard";
 import { MyTravelEnquiries } from "@/components/travel/MyTravelEnquiries";
+import { telHref, whatsappHref } from "@/lib/phone";
 
 const dashboardQueryOptions = queryOptions({
   queryKey: ["dashboard"],
@@ -362,7 +363,7 @@ It will disappear from the website. Its subscription and payment history are kep
                         <Badge variant={statusVariant(e.status)}>{e.status}</Badge>
                       </div>
                       <div className="flex flex-wrap items-center gap-3 text-sm">
-                        <a href={`tel:${e.phone}`} className="inline-flex items-center gap-1 text-primary hover:underline">
+                        <a href={telHref(e.phone)} className="inline-flex items-center gap-1 text-primary hover:underline">
                           <Phone className="h-3.5 w-3.5" /> {e.phone}
                         </a>
                         {e.email && (
@@ -370,9 +371,9 @@ It will disappear from the website. Its subscription and payment history are kep
                             <Mail className="h-3.5 w-3.5" /> {e.email}
                           </a>
                         )}
-                        {e.phone && (
+                        {whatsappHref(e.phone) && (
                           <a
-                            href={`https://wa.me/${e.phone.replace(/[^0-9]/g, "")}`}
+                            href={whatsappHref(e.phone)!}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 text-green-700 hover:underline"

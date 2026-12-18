@@ -56,10 +56,11 @@ import { RelatedBusinesses } from "./RelatedBusinesses";
 import { ShareMenu } from "./ShareMenu";
 import { trackRecentlyViewed } from "@/hooks/useRecentlyViewed";
 import type { Tables } from "@/integrations/supabase/types";
-import { isOpenNow, wallClockDate } from "@/lib/business-hours";
-import { INDIA_TIME_ZONE, isDiscountActive } from "@/lib/india-date";
+import { indiaClock, isOpenNow } from "@/lib/business-hours";
+import { isDiscountActive } from "@/lib/india-date";
 import { AppDiscountCard } from "./AppDiscountCard";
 import { BusinessSeoContent } from "./BusinessSeoContent";
+import { whatsappHref } from "@/lib/phone";
 import { formatHours, formatPhone, phoneHref } from "@/lib/business-seo";
 
 interface BusinessDetailProps {
@@ -162,10 +163,9 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
 
   const hours = (business.hours as Record<string, string> | null) ?? {};
   // The shop's clock (India), on the server and in the browser alike.
-  const indiaNow = wallClockDate(INDIA_TIME_ZONE);
-  const today = indiaNow.toLocaleDateString("en-US", { weekday: "short" }).toLowerCase();
+  const today = indiaClock().day;
   const todayHours = hours[today];
-  const isOpen = isOpenNow(business.hours, indiaNow) === true;
+  const isOpen = isOpenNow(business.hours) === true;
   const callNumbers = [business.phone, business.phone_secondary].filter((n): n is string => !!n);
   // The area (locality) goes after the street address unless the address already names it.
   const areaPart = business.area && !(business.address ?? "").toLowerCase().includes(business.area.toLowerCase()) ? business.area : null;
@@ -405,10 +405,10 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
                   </a>
                 </Button>
               ) : null}
-              {business.phone && (
+              {whatsappHref(business.phone) && (
                 <Button asChild variant="outline" className="h-10 min-w-0 border-green-600 px-2 text-green-700 hover:bg-green-50 sm:h-11">
                   <a
-                    href={`https://wa.me/${business.phone.replace(/[^0-9]/g, "")}`}
+                    href={whatsappHref(business.phone)!}
                     target="_blank"
                     rel="noreferrer"
                     onClick={() => trackClick("whatsapp_click")}

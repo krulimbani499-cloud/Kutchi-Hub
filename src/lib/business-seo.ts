@@ -3,9 +3,10 @@
 // phone / hours formatting. The page head (server-rendered) and the visible content both call these, so the two always agree.
 // Nothing here is specific to one business: a missing field simply drops its sentence, question or property.
 import { SITE_NAME, breadcrumbLd, faqLd } from "./seo";
-import { citySlug, comboPath, fitTitle, openingHoursSpecs, shiftMinutes } from "./seo-landing";
+import { citySlug, comboPath, fitTitle, openingHoursSpecs } from "./seo-landing";
+import { shiftMinutes, splitShift } from "./business-hours";
 import { parseRichText } from "./rich-text";
-import { normalizeIndianMobile, telHref } from "./phone";
+import { indianE164, indianNumberDigits, telHref } from "./phone";
 
 export type SeoBusiness = {
   name: string;
@@ -36,23 +37,21 @@ const clean = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").t
 
 // ---------------------------------------------------------------- phone
 
-/** "9825020630", "+91 98250-20630", "098250 20630" -> "+91 98250 20630". Anything that is not a valid Indian mobile is shown as typed. */
+/** "9825020630", "+91 98250-20630", "098250 20630" -> "+91 98250 20630". Anything that is not an Indian number is shown as typed. */
 export function formatPhone(raw: string | null | undefined): string {
   const value = clean(raw);
-  const n = normalizeIndianMobile(value);
-  return n ? `+91 ${n.slice(0, 5)} ${n.slice(5)}` : value;
+  const n = indianNumberDigits(value);
+  return n ? `+91 ${n.slice(2, 7)} ${n.slice(7)}` : value;
 }
 
-/** "+919825020630" (for tel: links and structured data); null when the number is not a valid Indian mobile. */
+/** "+919825020630" (for structured data); null when the number is not an Indian number. */
 export function phoneE164(raw: string | null | undefined): string | null {
-  const n = normalizeIndianMobile(clean(raw));
-  return n ? `+91${n}` : null;
+  return indianE164(clean(raw));
 }
 
-/** tel: link with the +91 country code ("tel:+919825020630"); a number that is not a valid mobile (a landline) keeps its digits. */
+/** tel: link with the +91 country code ("tel:+919825020630"). */
 export function phoneHref(raw: string | null | undefined): string {
-  const e164 = phoneE164(raw);
-  return e164 ? `tel:${e164}` : telHref(clean(raw));
+  return telHref(clean(raw));
 }
 
 // ---------------------------------------------------------------- opening hours
@@ -82,8 +81,8 @@ export function formatHours(text: string | null | undefined): string {
   if (/^(24\s*hours?|24\/7|open\s*24)/i.test(value)) return "Open 24 hours";
   const shifts: string[] = [];
   for (const shift of value.split(",")) {
-    const parts = shift.split(/\s*(?:-|–|—|\bto\b)\s*/i).filter(Boolean);
-    const range = parts.length === 2 ? shiftMinutes(parts[0], parts[1]) : null;
+    const ends = splitShift(shift);
+    const range = ends ? shiftMinutes(ends[0], ends[1]) : null;
     if (!range) return value; // not a time range: shown as the owner typed it
     shifts.push(`${time12(range[0])} – ${time12(range[1] % 1440)}`);
   }
@@ -122,8 +121,13 @@ export function hoursSummary(hours: unknown): string {
 
 // ---------------------------------------------------------------- words
 
-const sayList = (items: string[]) =>
-  items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+const sayList = (items: string[]) => {
+  if (items.length <= 1) return items[0] ?? "";
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  // An item can hold a comma of its own ("door handles, locks & fittings"): then the items are separated by semicolons.
+  const sep = items.some((i) => i.includes(",")) ? "; " : ", ";
+  return `${items.slice(0, -1).join(sep)}${sep === "; " ? "; and " : " and "}${items[items.length - 1]}`;
+};
 
 const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
@@ -157,36 +161,59 @@ export function placeLine(b: Pick<SeoBusiness, "area" | "city">): string {
 
 const stripMarks = (s: string) =>
   s
-    .replace(/\p{Extended_Pictographic}|\u200d|\ufe0f/gu, "")
+    .replace(/\p{Extended_Pictographic}|\u200d|\ufe0f|\u20e3/gu, "")
     .replace(/^[\s\-–—•*·:;,.]+|[\s\-–—•*·:;,.]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();
 
+// Sales words in front of the real product ("Premium Quality Plywood & Laminates", "Wide Range of Hardware Products").
+const FLUFF_PREFIX = /^(?:premium quality|premium|high[- ]quality|best quality|top quality|good quality|quality|finest|best|top|stylish|designer|wide range of|wide variety of|huge range of|large range of|big range of|variety of|range of|large collection of|huge collection of|collection of|all types of|all kinds of|we (?:deal|sell|trade) in|we offer)\s+/i;
+const FLUFF_SUFFIX = /\s+(?:products?|items?|solutions?|materials?)$/i;
+// Lines that are a promise, an audience or a slogan, not something to buy ("Products for Furniture, Modular Kitchens", "A Trusted Destination ...").
+const NOT_A_PRODUCT = /\b(?:for|trusted|destination|since|years?|experience|customers?|satisfaction|delivery|price|prices|offers?|free|open|call|contact|visit|welcome|best in|number one|no\.? ?1|guarantee|warranty|service|services)\b/i;
+
+/** "Premium Quality Plywood & Laminates" -> "plywood & laminates"; a Title Case item is written in lower case (acronyms stay). */
+function tidyItem(raw: string): string {
+  let item = stripMarks(raw);
+  for (let i = 0; i < 3; i++) item = item.replace(FLUFF_PREFIX, "");
+  const trimmed = item.replace(FLUFF_SUFFIX, "");
+  if (trimmed) item = trimmed;
+  const words = item.split(" ");
+  const titleCase = words.length > 0 && words.every((w) => /^[A-Z&]/.test(w) || /^(?:and|of|&|&amp;)$/i.test(w));
+  return titleCase ? words.map((w) => (/^[A-Z]{2,}\b/.test(w) ? w : w.toLowerCase())).join(" ") : item;
+}
+
 /**
- * The items of the description: the bullet / numbered lines, else a line that is a short comma list ("We deal in: plywood, laminates,
- * hardware"). Items that are whole sentences are left out. Not invented: an empty list when the description has neither.
+ * Items of the description that look like products: bullet / numbered lines, lines that start with an emoji (the usual "bullet" in
+ * Indian shop listings), else a short comma list ("We deal in: plywood, laminates, hardware"). Emojis and sales words are removed; lines
+ * that are slogans or promises ("Trusted destination for ...", "Products for furniture ...") are left out. Never invented.
  */
 export function descriptionItems(description: string | null | undefined, max = 8): string[] {
   const blocks = parseRichText(description);
-  const items: string[] = [];
-  for (const b of blocks) if (b.type === "ul" || b.type === "ol") items.push(...b.items);
-  if (items.length === 0) {
+  const raw: string[] = [];
+  const EMOJI_LED = /^\p{Extended_Pictographic}/u;
+  for (const b of blocks) {
+    if (b.type === "ul" || b.type === "ol") raw.push(...b.items);
+    else for (const line of b.lines) if (EMOJI_LED.test(line.trim())) raw.push(line);
+  }
+  if (raw.length === 0) {
     for (const b of blocks) {
       if (b.type !== "p") continue;
       for (const line of b.lines) {
         const list = line.includes(":") ? line.slice(line.indexOf(":") + 1) : line;
         const parts = list.split(/,|;|\s&\s|\band\b/i).map(stripMarks);
-        if (parts.length >= 3 && parts.every((p) => p && p.split(" ").length <= 4)) items.push(...parts);
+        if (parts.length >= 3 && parts.every((p) => p && p.split(" ").length <= 4)) raw.push(...parts);
       }
-      if (items.length > 0) break;
+      if (raw.length > 0) break;
     }
   }
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const raw of items) {
-    const item = stripMarks(raw);
+  for (const line of raw) {
+    if (NOT_A_PRODUCT.test(stripMarks(line))) continue;
+    const item = tidyItem(line);
     const words = item.split(" ").length;
-    if (item.length < 2 || item.length > 48 || words > 6 || /[.!?]$/.test(item) || seen.has(item.toLowerCase())) continue;
+    if (item.length < 3 || item.length > 60 || words > 7 || /[.!?]$/.test(item) || seen.has(item.toLowerCase())) continue;
     seen.add(item.toLowerCase());
     out.push(item);
     if (out.length >= max) break;
@@ -208,14 +235,23 @@ export function offeredItems(productNames: string[] | undefined, description: st
 
 // ---------------------------------------------------------------- <title> and meta description
 
-/** "Chandan Ply & Hardware, Vastral, Ahmedabad – Plywood & Hardware | Kutchi Hub"; over 70 characters the " | Kutchi Hub" goes first, then the area. */
+/**
+ * "Chandan Ply & Hardware, Vastral, Ahmedabad – Plywood & Hardware | Kutchi Hub". The brand always stays. Over 65 characters the
+ * category goes ("Name, Area, City | Kutchi Hub"), then the area ("Name, City | Kutchi Hub").
+ */
 export function businessPageTitle(b: Pick<SeoBusiness, "name" | "area" | "city" | "categories">): string {
   const name = clean(b.name);
   const cat = clean(b.categories?.name);
-  const withPlace = (place: string) => [name, ...place.split(", ").filter(Boolean)].join(", ") + (cat ? ` – ${cat}` : "");
-  const full = withPlace(placeLine(b));
-  const noArea = withPlace(clean(b.city));
-  return fitTitle([`${full} | ${SITE_NAME}`, full, `${noArea} | ${SITE_NAME}`, noArea], 70);
+  const place = (parts: string[]) => [name, ...parts.filter(Boolean)].join(", ");
+  const withArea = place([clean(b.area), clean(b.city)]);
+  const cityOnly = place([clean(b.city)]);
+  const candidates = [
+    ...(cat ? [`${withArea} – ${cat} | ${SITE_NAME}`] : []),
+    `${withArea} | ${SITE_NAME}`,
+    `${cityOnly} | ${SITE_NAME}`,
+  ];
+  // The first that fits 65 characters; a name so long that none fits gets the shortest (still with the brand).
+  return fitTitle(candidates, 65);
 }
 
 const CTA = `Call, WhatsApp, directions & reviews on ${SITE_NAME}.`;
@@ -226,7 +262,10 @@ export function businessMetaDescription(b: Pick<SeoBusiness, "name" | "area" | "
   const cat = clean(b.categories?.name);
   const place = placeLine(b);
   const lead = `${name}${cat ? ` – ${cat}` : ""}${place ? ` in ${place}` : ""}.`;
-  const items = offeredItems(productNames, b.description, 3).slice(0, 3);
+  // Short items first (no commas of their own): the meta description has little room.
+  const all = offeredItems(productNames, b.description, 8);
+  const short = all.filter((i) => !i.includes(","));
+  const items = (short.length > 0 ? short : all).slice(0, 3);
   const fillers = ["", "Find the address, timings and contact details.", "Address, timings and contact details.", "Timings and contact details."];
   // Score: at least 2 products (or all there are) first, then inside 150-160 characters, then more products, then longer.
   let best = "";
@@ -259,13 +298,13 @@ export function businessIntro(b: SeoBusiness, facts: BusinessFacts = {}): string
   const name = clean(b.name);
   const cat = categoryPhrase(clean(b.categories?.name));
   const place = placeLine(b);
-  const items = offeredItems(facts.productNames, b.description, 6);
+  const items = offeredItems(facts.productNames, b.description, 4);
   const phone = b.phone ? formatPhone(b.phone) : "";
   const reviewCount = facts.reviewCount ?? 0;
 
   const lead = `${name} is ${withArticle(cat || "local business")}${place ? ` in ${place}` : ""}${b.state ? `, ${clean(b.state)}` : ""}.`;
   const sentences = [lead];
-  if (items.length > 0) sentences.push(`It offers ${sayList(items.slice(0, 3))}${items.length > 3 ? `, along with ${sayList(items.slice(3, 6))}` : ""}.`);
+  if (items.length > 0) sentences.push(`It offers ${sayList(items)}.`);
   const address = clean(b.address);
   if (address) sentences.push(`You can find it at ${address}${b.pincode ? ` – ${clean(b.pincode)}` : ""}.`);
   if (reviewCount > 0 && (facts.avgRating ?? 0) > 0) {
@@ -314,12 +353,17 @@ export function businessFaqs(b: SeoBusiness, facts: BusinessFacts = {}): Array<{
   const email = clean(b.email);
   if (phones.length > 0 || email) {
     const parts: string[] = [];
-    if (phones.length > 0) parts.push(`You can call ${name} on ${phones.join(" or ")}${b.phone ? ", or send a WhatsApp message to the first number" : ""}`);
+    if (phones.length === 1) {
+      // One number: it is the one to call and to WhatsApp (the page's WhatsApp button uses the main number only).
+      parts.push(`${b.phone ? "Call or WhatsApp" : "Call"} ${name} on ${phones[0]}`);
+    } else if (phones.length >= 2) {
+      parts.push(`You can call ${name} on ${phones.join(" or ")}${b.phone ? ", or send a WhatsApp message to the first number" : ""}`);
+    }
     if (email) parts.push(`${phones.length > 0 ? "You can also email" : "You can email"} ${email}`);
     faqs.push({ q: `How to contact ${name}?`, a: `${parts.join(". ")}.` });
   }
 
-  const items = offeredItems(facts.productNames, b.description, 8);
+  const items = offeredItems(facts.productNames, b.description, 4);
   if (items.length > 0) faqs.push({ q: `What products does ${name} offer?`, a: `${name} offers ${sayList(items)}.` });
 
   return faqs.slice(0, 4);
