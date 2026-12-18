@@ -19,11 +19,29 @@ function makeRoom(now: number): void {
   }
 }
 
+/**
+ * Cloudflare Workers: a promise can only settle inside the request that created it. When that request ends first (the visitor left, or a
+ * sibling call of its Promise.all failed and the handler returned), the promise can never settle: everybody who awaits it gets this error,
+ * and its .finally never runs, so the dead promise would stay in `inFlight` and fail EVERY later request for the same key ("This page
+ * didn't load") until the instance is recycled.
+ */
+const DEAD_PROMISE = /promise was created by a request that has since ended/i;
+const isDeadPromise = (error: unknown) => DEAD_PROMISE.test(error instanceof Error ? error.message : String(error));
+
 export async function cachedFor<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
   const hit = entries.get(key) as Entry<T> | undefined;
   if (hit && hit.expires > Date.now()) return hit.value;
   const running = inFlight.get(key) as Promise<T> | undefined;
-  if (running) return running;
+  if (running) {
+    try {
+      return await running;
+    } catch (error) {
+      if (!isDeadPromise(error)) throw error;
+      // The request that started this load is gone: forget its promise and load it again in THIS request.
+      if (inFlight.get(key) === running) inFlight.delete(key);
+      return cachedFor(key, ttlMs, load);
+    }
+  }
   const promise = load()
     .then((value) => {
       const now = Date.now();

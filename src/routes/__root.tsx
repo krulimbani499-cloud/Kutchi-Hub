@@ -20,6 +20,9 @@ import { applyReferralCode } from "@/lib/referrals.functions";
 import appCss from "../styles.css?url";
 import logoIcon from "@/assets/kutchi-hub-logo.png";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { CHUNK_RELOAD_HEAD_SCRIPT, canAutoReload, isChunkLoadError, reloadJustStarted, reloadOnceForChunkError } from "@/lib/chunk-reload";
+import { reportClientError } from "@/lib/client-error";
+import { ADSENSE_CLIENT, loadAdSenseAfterHydration } from "@/lib/adsense";
 import { SITE_NAME } from "@/lib/seo";
 import { APP_STORE_ID } from "@/lib/contact";
 import { ComingSoonGate } from "@/components/ComingSoonGate";
@@ -56,12 +59,28 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
+function ErrorComponent({ error }: { error: unknown; reset: () => void }) {
   console.error(error);
-  const router = useRouter();
+  // A stale chunk (this tab is older than the deploy): one automatic hard reload instead of the error screen. The screen stays hidden
+  // while that reload is allowed / already starting; if it was used up in the last 30 s the screen shows (no reload loop).
+  const staleChunk = isChunkLoadError(error);
+  const reloading = staleChunk && (canAutoReload() || reloadJustStarted());
   useEffect(() => {
+    reportClientError(error);
+    if (staleChunk) {
+      if (reloadOnceForChunkError()) return;
+      if (reloadJustStarted()) return;
+    }
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+  }, [error, staleChunk]);
+
+  if (reloading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <p className="text-sm text-muted-foreground">Updating to the latest version…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -74,10 +93,8 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
+            // A full reload, not just a router re-render: it also fetches fresh HTML and the current files.
+            onClick={() => window.location.reload()}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Try again
@@ -102,6 +119,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Kutchi Hub — Kutchi Patel Samaj Business Directory" },
       { name: "description", content: "Kutchi Hub — Kutchi Patel Samaj's business directory. Find trusted local businesses in Dahegam, Naroda, Kapadvanj and across India." },
       { name: "author", content: "Kutchi Hub" },
+      // Google AdSense ownership (public publisher id; also /ads.txt). The AdSense script itself loads after hydration: src/lib/adsense.ts.
+      { name: "google-adsense-account", content: ADSENSE_CLIENT },
       { name: "google-site-verification", content: "MQzK7pzfxlreZYVwzU_wgDRGwj70BJ1xBgc6O2aOHds" },
       { property: "og:site_name", content: SITE_NAME },
       { property: "og:locale", content: "en_IN" },
@@ -114,6 +133,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // Safari on iPhone / iPad shows its own "open in the App Store" banner for this. Only Safari draws it: an app's web view does not.
       { name: "apple-itunes-app", content: `app-id=${APP_STORE_ID}` },
       { name: "theme-color", content: "#ff6a00" },
+      { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "Kutchi Hub" },
@@ -137,6 +157,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", href: "/favicon.png" },
     ],
     scripts: [
+      // Stale-chunk recovery (src/lib/chunk-reload.ts): runs before the app, so it works even when the app's own files are gone after a
+      // deploy. One hard reload at most every 30 s.
+      { children: CHUNK_RELOAD_HEAD_SCRIPT },
       // Inside the iOS app: mark <html> before the page paints, so payment-related parts marked data-ios-hide never flash.
       // Inside either app (data-native): the app-like touch rules in styles.css (no text selection on buttons, no edge bounce).
       // iOS app also gets its viewport-fit=cover tag here (same as markIosDocument), so nothing jumps after the first paint.
@@ -165,8 +188,6 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
-        {/* Google AdSense: site verification / ownership snippet (public publisher id). No ad units on the site yet. */}
-        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9506020482044432" crossOrigin="anonymous" />
       </head>
       <body>
         {children}
@@ -191,6 +212,9 @@ function RootComponent() {
       /* noop */
     }
   }, []);
+
+  // Google AdSense: added after the page has loaded and hydrated (a script in <head> can break hydration: src/lib/adsense.ts).
+  useEffect(() => loadAdSenseAfterHydration(), []);
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {

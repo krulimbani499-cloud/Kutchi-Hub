@@ -34,6 +34,10 @@ function stampBuild(response: Response): Response {
   if (!(response.headers.get("content-type") ?? "").toLowerCase().includes("text/html")) return response;
   const headers = new Headers(response.headers);
   headers.set("x-build", __BUILD_ID__);
+  // HTML is never kept long: a page without a Cache-Control of its own (login, dashboard, ...) says no-cache = "ask the server every time",
+  // so a new deploy reaches users at once. The public pages keep their short CDN profile (cache-policy.ts: max-age=0, s-maxage 60-120 s).
+  // The hashed files under /assets/ are the opposite: immutable (public/_headers), because their name changes with their content.
+  if (!headers.has("cache-control")) headers.set("cache-control", "no-cache");
   // Basic security headers on every HTML page (also the copies the edge cache keeps). No Content-Security-Policy for now.
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
@@ -69,7 +73,7 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   console.error(consumeLastCapturedError() ?? new Error(`SSR error swallowed: ${body}`));
   return new Response(renderErrorPage(), {
     status: 500,
-    headers: { "content-type": "text/html; charset=utf-8" },
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
   });
 }
 
@@ -137,7 +141,7 @@ export default {
       console.error(error);
       return new Response(renderErrorPage(), {
         status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
       });
     }
   },

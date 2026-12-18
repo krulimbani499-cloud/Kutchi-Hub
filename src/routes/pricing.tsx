@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, queryOptions } from "@tanstack/react-query";
+import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { listActivePlans, listAdSlots } from "@/lib/plans.functions";
 import { PlanCard } from "@/components/pricing/PlanCard";
 import { DigitalMarketingCard } from "@/components/pricing/DigitalMarketingCard";
@@ -99,8 +99,11 @@ function PricingContact() {
 const LAST_PLANS = ["diamond", "enterprise"];
 
 function PricingPlans() {
-  const { data: plans = [], isLoading } = useQuery(plansQueryOptions);
-  const { data: adSlots = [] } = useQuery(adSlotsQueryOptions);
+  // useSuspenseQuery (like the events page), not useQuery: the loader fetched these on the server and the HTML already shows the plans,
+  // but the browser's query cache starts empty. useQuery would render a "loading" skeleton on the first client render = a hydration
+  // mismatch ("Hydration failed ..."). Suspending keeps the server HTML until the data is there.
+  const { data: plans } = useSuspenseQuery(plansQueryOptions);
+  const { data: adSlots } = useSuspenseQuery(adSlotsQueryOptions);
 
   const handleSelect = (planName: string) => {
     window.open(
@@ -167,23 +170,15 @@ function PricingPlans() {
           </p>
         </div>
 
-        {isLoading ? (
-          <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-5">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-96 animate-pulse rounded-3xl bg-white/60" />
-            ))}
-          </div>
-        ) : (
-          <div className="mt-12 space-y-8">
-            {/* All plans in one row on xl (Silver, Gold, Platinum, Diamond, Enterprise); 3 + 2 on lg; 2 columns on md; 1 on mobile. */}
-            {ordered.length > 0 && (
-              <div className="grid grid-cols-1 items-stretch gap-x-5 gap-y-8 md:grid-cols-2 lg:grid-cols-6 xl:grid-cols-5 xl:gap-4">{ordered.map(card)}</div>
-            )}
+        <div className="mt-12 space-y-8">
+          {/* All plans in one row on xl (Silver, Gold, Platinum, Diamond, Enterprise); 3 + 2 on lg; 2 columns on md; 1 on mobile. */}
+          {ordered.length > 0 && (
+            <div className="grid grid-cols-1 items-stretch gap-x-5 gap-y-8 md:grid-cols-2 lg:grid-cols-6 xl:grid-cols-5 xl:gap-4">{ordered.map(card)}</div>
+          )}
 
-            {/* Digital Marketing (not a plan: no price), full width below the row */}
-            <DigitalMarketingCard number={ordered.length + 1} />
-          </div>
-        )}
+          {/* Digital Marketing (not a plan: no price), full width below the row */}
+          <DigitalMarketingCard number={ordered.length + 1} />
+        </div>
 
         {adSlots.length > 0 && (
           <div className="mx-auto mt-16 max-w-6xl">
