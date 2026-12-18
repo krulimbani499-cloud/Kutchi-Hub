@@ -236,7 +236,7 @@ export function offeredItems(productNames: string[] | undefined, description: st
 // ---------------------------------------------------------------- <title> and meta description
 
 /**
- * "Chandan Ply & Hardware, Vastral, Ahmedabad – Plywood & Hardware | Kutchi Hub". The brand always stays. Over 65 characters the
+ * "Chandan Ply & Hardware, Vastral, Ahmedabad – Plywood & Hardware | Kutchi Hub". The brand always stays. Over 70 characters the
  * category goes ("Name, Area, City | Kutchi Hub"), then the area ("Name, City | Kutchi Hub").
  */
 export function businessPageTitle(b: Pick<SeoBusiness, "name" | "area" | "city" | "categories">): string {
@@ -250,8 +250,8 @@ export function businessPageTitle(b: Pick<SeoBusiness, "name" | "area" | "city" 
     `${withArea} | ${SITE_NAME}`,
     `${cityOnly} | ${SITE_NAME}`,
   ];
-  // The first that fits 65 characters; a name so long that none fits gets the shortest (still with the brand).
-  return fitTitle(candidates, 65);
+  // The first that fits 70 characters; a name so long that none fits gets the shortest (still with the brand).
+  return fitTitle(candidates, 70);
 }
 
 const CTA = `Call, WhatsApp, directions & reviews on ${SITE_NAME}.`;
