@@ -163,7 +163,7 @@ It will disappear from the website. Its subscription and payment history are kep
           {data.canManageTravel && (
             <TabsTrigger value="travel-desk" data-travel-desk-tab>
               <span aria-hidden className="mr-1">✈️</span>
-              Travel Enquiries
+              Travel Desk
             </TabsTrigger>
           )}
           <TabsTrigger value="rewards">
