@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 import { getSitemapData } from "@/lib/businesses.functions";
+import { listLivePackages } from "@/lib/travel-packages.functions";
+import { packagePath } from "@/lib/travel-packages";
 import { BASE_URL } from "@/lib/seo";
 import { cacheControl } from "@/lib/cache-policy";
 
@@ -44,6 +46,15 @@ export const Route = createFileRoute("/sitemap.xml")({
           }
         } catch {
           // Fall through to static entries only (and do not let the CDN keep this thin copy for an hour)
+          complete = false;
+        }
+
+        // Published holiday packages (the same list the /travel page shows: published and not past their end date). Read on its own:
+        // a failure here (or no table yet) never costs the rest of the sitemap, and the list itself never throws.
+        try {
+          const packages = await listLivePackages();
+          for (const p of packages) entries.push({ path: packagePath(p.slug), changefreq: "weekly", priority: "0.6", lastmod: day(p.updatedAt) });
+        } catch {
           complete = false;
         }
 

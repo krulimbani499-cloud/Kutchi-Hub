@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { CheckCircle2, Copy, Loader2, MessageCircle, Send } from "lucide-react";
+import { CheckCircle2, Copy, Loader2, MessageCircle, Package, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -51,18 +51,23 @@ type Done = { ref: string; summary: TravelSummary };
  * The enquiry form of /travel. Server-rendered (so the fields are in the page's HTML), then it works in the browser:
  * checks the fields with the same rules as the server, sends the enquiry, shows the reference number and a WhatsApp button.
  */
-export function TravelEnquiryForm({ initialService }: { initialService: TravelService | null }) {
+export type PackagePrefill = { id: string; title: string; destination: string };
+
+export function TravelEnquiryForm({ initialService, packagePrefill = null }: { initialService: TravelService | null; packagePrefill?: PackagePrefill | null }) {
   const [service, setService] = useState<TravelService | null>(initialService);
+  // "Enquire now" on a package page: the enquiry is for that package (service Holiday Package, To city = its destination, its name in
+  // the notes). The person can take the package off again with the x.
+  const [pkg, setPkg] = useState<PackagePrefill | null>(packagePrefill);
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
   const [fromCity, setFromCity] = useState("");
-  const [toCity, setToCity] = useState("");
+  const [toCity, setToCity] = useState(packagePrefill?.destination ?? "");
   const [travelDate, setTravelDate] = useState("");
   const [returnDate, setReturnDate] = useState("");
   const [adults, setAdults] = useState("1");
   const [children, setChildren] = useState("0");
   const [travelClass, setTravelClass] = useState("");
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(packagePrefill ? `Package: ${packagePrefill.title}` : "");
   const [website, setWebsite] = useState(""); // hidden trap field for bots
   const [errors, setErrors] = useState<TravelFieldErrors>({});
   const [sending, setSending] = useState(false);
@@ -76,6 +81,16 @@ export function TravelEnquiryForm({ initialService }: { initialService: TravelSe
   useEffect(() => {
     if (initialService) setService(initialService);
   }, [initialService]);
+
+  // The same page opened for another package (or a package link followed while the form is already there): fill in again.
+  useEffect(() => {
+    setPkg(packagePrefill);
+    if (!packagePrefill) return;
+    setService("holiday");
+    setFromCity("");
+    setToCity(packagePrefill.destination);
+    setNotes(`Package: ${packagePrefill.title}`);
+  }, [packagePrefill]);
 
   // A signed-in visitor: fill in the name and mobile from their profile (never over something already typed).
   useEffect(() => {
@@ -111,7 +126,7 @@ export function TravelEnquiryForm({ initialService }: { initialService: TravelSe
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (sending) return;
-    const input = { name, mobile, service: service ?? "", fromCity, toCity, travelDate, returnDate, adults, children, travelClass, notes, website };
+    const input = { name, mobile, service: service ?? "", fromCity, toCity, travelDate, returnDate, adults, children, travelClass, notes, website, packageId: pkg?.id ?? "" };
     const checked = validateTravelForm(input as never);
     setErrors(checked.errors);
     if (!checked.data) {
@@ -189,7 +204,7 @@ export function TravelEnquiryForm({ initialService }: { initialService: TravelSe
         <p className="mt-2 text-xs text-muted-foreground">Send us this message on WhatsApp for the quickest reply.</p>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm">
-          <button type="button" className="font-semibold text-primary hover:underline" onClick={() => { setDone(null); setNotes(""); setWebsite(""); }}>
+          <button type="button" className="font-semibold text-primary hover:underline" onClick={() => { setDone(null); setNotes(""); setWebsite(""); setPkg(null); }}>
             Send another enquiry
           </button>
           {signedIn && (
@@ -231,6 +246,27 @@ export function TravelEnquiryForm({ initialService }: { initialService: TravelSe
         </div>
         {errors.service && <p role="alert" className="mt-2 text-xs font-medium text-destructive">{errors.service}</p>}
       </div>
+
+      {pkg && (
+        <div data-travel-package-banner className="flex items-start gap-2 rounded-xl border border-[#ff6a00]/30 bg-[#fff4ea] p-3 text-sm">
+          <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#ff6a00]" aria-hidden />
+          <p className="min-w-0 flex-1 text-foreground">
+            Enquiry for package: <span className="font-bold">{pkg.title}</span>
+          </p>
+          <button
+            type="button"
+            aria-label="Remove package"
+            onClick={() => {
+              // Take the package off: the enquiry becomes a normal holiday enquiry (its auto-filled note goes too).
+              setNotes((n) => (n === `Package: ${pkg.title}` ? "" : n));
+              setPkg(null);
+            }}
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-black/5"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" gu="નામ" htmlFor="tr-name" error={errors.name}>

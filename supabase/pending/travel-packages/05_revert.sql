@@ -1,0 +1,16 @@
+-- ============================================================================
+-- TRAVEL PACKAGES - REVERT (only if you ever need to undo this). EXPORT THE PACKAGES FIRST (Travel Desk > Packages), and note that
+-- deleting the table deletes every package. The enquiries keep everything but their package link.
+-- The pictures in the 'travel-images' bucket are NOT deleted by this file: empty the bucket in Storage first if you want them gone,
+-- then the last statement removes the bucket itself (Supabase refuses to delete a bucket that still has files).
+-- ============================================================================
+-- BEGIN;
+--   DROP INDEX  IF EXISTS public.travel_enquiries_package_idx;
+--   ALTER TABLE public.travel_enquiries DROP COLUMN IF EXISTS package_id;
+--   DROP TABLE  IF EXISTS public.travel_packages;
+--   DROP POLICY IF EXISTS "Public read travel images"           ON storage.objects;
+--   DROP POLICY IF EXISTS "Travel staff insert travel images"   ON storage.objects;
+--   DROP POLICY IF EXISTS "Travel staff update travel images"   ON storage.objects;
+--   DROP POLICY IF EXISTS "Travel staff delete travel images"   ON storage.objects;
+--   DELETE FROM storage.buckets WHERE id = 'travel-images';
+-- COMMIT;

@@ -86,6 +86,8 @@ export function travelEnquirySchema(today: string = todayInIndia()) {
       children: z.coerce.number({ message: "Children: 0 to 10" }).int("Children: 0 to 10").min(0, "Children: 0 to 10").max(10, "Children: 0 to 10"),
       travelClass: z.string().transform(collapse).pipe(z.string().max(40, "Too long (40 letters at most)")).default(""),
       notes: z.string().trim().max(500, "Notes can be 500 letters at most").default(""),
+      // The holiday package the enquiry is about (the "Enquire now" button of a package page). Empty = none. The server checks it.
+      packageId: z.string().default("").refine((v) => v === "" || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v), "Invalid package"),
       // A hidden box real visitors never see: a bot that fills every field fills this one too.
       website: z.string().max(200).default(""),
     })
@@ -133,8 +135,10 @@ export function firstTravelError(input: unknown, today?: string): string | null 
 }
 
 /** The database row for a checked enquiry (a hotel keeps its city in to_city and has no from_city). */
-export function toDbRow(d: TravelEnquiryParsed, refCode: string, userId: string | null) {
+export function toDbRow(d: TravelEnquiryParsed, refCode: string, userId: string | null, packageId: string | null = null) {
   return {
+    // package_id is only sent when there is one (and the server has checked it), so the form also works before the column exists.
+    ...(packageId ? { package_id: packageId } : {}),
     ref_code: refCode,
     user_id: userId,
     name: d.name,
@@ -182,6 +186,8 @@ export type TravelEnquiryRow = TravelSummary & {
   createdAt: string;
   status: TravelStatus;
   adminNotes: string | null;
+  /** The name of the holiday package the enquiry is about (staff screens only); null / missing for a normal enquiry. */
+  packageTitle?: string | null;
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -246,7 +252,14 @@ export function adminReplyText(r: TravelEnquiryRow): string {
 
 /** Everything about one enquiry as plain text (the admin "Copy details" button). */
 export function copyDetailsText(r: TravelEnquiryRow): string {
-  return [`Ref: ${r.refCode}`, `Received: ${new Date(r.createdAt).toISOString().slice(0, 16).replace("T", " ")} UTC`, ...detailLines(r), `Status: ${STATUS_LABEL[r.status]}`, ...(r.adminNotes ? [`Admin notes: ${r.adminNotes}`] : [])].join("\n");
+  return [
+    `Ref: ${r.refCode}`,
+    `Received: ${new Date(r.createdAt).toISOString().slice(0, 16).replace("T", " ")} UTC`,
+    ...(r.packageTitle ? [`Package: ${r.packageTitle}`] : []),
+    ...detailLines(r),
+    `Status: ${STATUS_LABEL[r.status]}`,
+    ...(r.adminNotes ? [`Admin notes: ${r.adminNotes}`] : []),
+  ].join("\n");
 }
 
 /** "5 min ago", "3 h ago", "2 days ago". */
@@ -261,7 +274,7 @@ export function timeAgo(iso: string, now: number = Date.now()): string {
   return d < 30 ? `${d} day${d === 1 ? "" : "s"} ago` : prettyDate(iso.slice(0, 10));
 }
 
-export const TRAVEL_CSV_HEADER = ["Ref", "Received (UTC)", "Name", "Mobile", "Service", "From", "To", "Travel date", "Return date", "Adults", "Children", "Class", "Notes", "Status", "Admin notes"];
+export const TRAVEL_CSV_HEADER = ["Ref", "Received (UTC)", "Name", "Mobile", "Service", "From", "To", "Travel date", "Return date", "Adults", "Children", "Class", "Notes", "Status", "Admin notes", "Package"];
 
 /** The enquiries as CSV text (UTF-8 BOM is added by the download code), newest first: ready to import into a CRM. */
 export function buildTravelCsv(rows: readonly TravelEnquiryRow[]): string {
@@ -283,6 +296,7 @@ export function buildTravelCsv(rows: readonly TravelEnquiryRow[]): string {
       r.notes,
       STATUS_LABEL[r.status],
       r.adminNotes,
+      r.packageTitle ?? null,
     ]
       .map(csvCell)
       .join(","),
@@ -308,6 +322,9 @@ export type TravelDbRow = {
   notes: string | null;
   status: TravelStatus;
   admin_notes?: string | null;
+  /** Staff reads only (needs supabase/pending/travel-packages/03): the package link and its name (PostgREST embed). */
+  package_id?: string | null;
+  travel_packages?: { title: string } | { title: string }[] | null;
 };
 
 export const fromDbRow = (r: TravelDbRow): TravelEnquiryRow => ({
@@ -327,4 +344,5 @@ export const fromDbRow = (r: TravelDbRow): TravelEnquiryRow => ({
   notes: r.notes,
   status: r.status,
   adminNotes: r.admin_notes ?? null,
+  packageTitle: (Array.isArray(r.travel_packages) ? r.travel_packages[0]?.title : r.travel_packages?.title) ?? null,
 });

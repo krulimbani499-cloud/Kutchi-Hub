@@ -1,10 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClipboardList, MessageCircle, PhoneCall, Ticket } from "lucide-react";
+import { PackagesSection } from "@/components/travel/PackagesSection";
 import { TravelEnquiryForm } from "@/components/travel/TravelEnquiryForm";
 import { ServiceIcon } from "@/components/travel/ServiceIcon";
 import { siteWhatsappHref } from "@/lib/contact";
 import { BASE_URL, breadcrumbLd, canonical, ldScript } from "@/lib/seo";
 import { SERVICE_LABEL, TRAVEL_SERVICES, chatNowText, isTravelService, type TravelService } from "@/lib/travel";
+import { getLivePackage, listLivePackages } from "@/lib/travel-packages.functions";
+import { PACKAGE_SLUG_RE } from "@/lib/travel-packages";
 
 const TITLE = "Train, Flight & Bus Booking | Kutchi Hub";
 const DESCRIPTION =
@@ -12,7 +15,18 @@ const DESCRIPTION =
 
 export const Route = createFileRoute("/travel/")({
   // ?service=train|flight|bus|hotel|holiday preselects a service (links from reels and banners). Anything else is ignored.
-  validateSearch: (search: Record<string, unknown>): { service?: TravelService } => (isTravelService(search.service) ? { service: search.service } : {}),
+  // ?package=<slug> is the "Enquire now" button of a package page: the form is filled in for that package.
+  validateSearch: (search: Record<string, unknown>): { service?: TravelService; package?: string } => ({
+    ...(isTravelService(search.service) ? { service: search.service } : {}),
+    ...(typeof search.package === "string" && PACKAGE_SLUG_RE.test(search.package) && search.package.length <= 100 ? { package: search.package } : {}),
+  }),
+  loaderDeps: ({ search }) => ({ pkg: search.package ?? null }),
+  // The published holiday packages (the section above the form) and, for ?package=, the one the form is for. Both are public reads
+  // that answer "nothing" instead of failing (no table yet, no such package).
+  loader: async ({ deps }) => {
+    const [packages, selected] = await Promise.all([listLivePackages(), deps.pkg ? getLivePackage({ data: { slug: deps.pkg } }) : Promise.resolve(null)]);
+    return { packages, selected: selected ? { id: selected.id, title: selected.title, destination: selected.destination } : null };
+  },
   head: () => ({
     meta: [
       { title: TITLE },
@@ -55,6 +69,7 @@ const STEPS = [
 
 function TravelPage() {
   const { service } = Route.useSearch();
+  const { packages, selected } = Route.useLoaderData();
   return (
     <div className="bg-muted/30 pb-10">
       <section className="bg-gradient-to-br from-[#ff6a00] to-[#ff8a3d] px-4 pb-16 pt-8 text-white sm:pb-20 sm:pt-12">
@@ -74,8 +89,10 @@ function TravelPage() {
       </section>
 
       <div className="mx-auto -mt-10 max-w-2xl px-3 sm:-mt-12 sm:px-4">
+        <PackagesSection packages={packages} />
+
         <div className="rounded-2xl border border-border bg-background p-4 shadow-lg sm:p-6">
-          <TravelEnquiryForm initialService={service ?? null} />
+          <TravelEnquiryForm initialService={selected ? "holiday" : (service ?? null)} packagePrefill={selected} />
         </div>
 
         <section aria-labelledby="travel-how" className="mt-8">

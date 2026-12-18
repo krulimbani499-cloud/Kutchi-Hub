@@ -45,7 +45,7 @@ export function TravelEnquiriesManager() {
         (r) =>
           (status === "all" || r.status === status) &&
           (service === "all" || r.service === service) &&
-          matchesSearch(q, { text: [r.name, r.refCode, r.fromCity, r.toCity, r.notes], phones: [r.mobile] }),
+          matchesSearch(q, { text: [r.name, r.refCode, r.fromCity, r.toCity, r.notes, r.packageTitle], phones: [r.mobile] }),
       ),
     [rows, status, service, q],
   );

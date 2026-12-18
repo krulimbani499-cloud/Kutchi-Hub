@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Copy, MessageCircle, Phone, Save } from "lucide-react";
+import { Copy, MessageCircle, Package, Phone, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -79,6 +79,11 @@ export function TravelEnquiryCard({
         </div>
 
         <div className="rounded-lg bg-muted/50 p-2.5 text-sm">
+          {r.packageTitle && (
+            <p data-enquiry-package className="mb-1 flex items-center gap-1.5 font-semibold text-[#c24e00]">
+              <Package className="h-4 w-4 shrink-0" aria-hidden /> Package: {r.packageTitle}
+            </p>
+          )}
           <p className="font-medium text-foreground">{routeText(r)}</p>
           <p className="text-muted-foreground">
             {datesText(r)} · {paxText(r.adults, r.children)}

@@ -38,6 +38,7 @@ import { Route as TravelFlightBookingRouteImport } from './routes/travel.flight-
 import { Route as AuthenticatedBusinessNewRouteImport } from './routes/_authenticated/business.new'
 import { Route as ApiPushDispatchRouteImport } from './routes/api.push.dispatch'
 import { Route as CategorySlugCityRouteImport } from './routes/category.$slug_.$city'
+import { Route as TravelPackageSlugRouteImport } from './routes/travel.package.$slug'
 import { Route as AuthenticatedBusinessSlugClaimRouteImport } from './routes/_authenticated/business.$slug.claim'
 import { Route as AuthenticatedBusinessSlugEditRouteImport } from './routes/_authenticated/business.$slug.edit'
 import { Route as CitySlugCategoryCategoryRouteImport } from './routes/city.$slug_.category.$category'
@@ -187,6 +188,11 @@ const CategorySlugCityRoute = CategorySlugCityRouteImport.update({
   path: '/category/$slug/$city',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TravelPackageSlugRoute = TravelPackageSlugRouteImport.update({
+  id: '/travel/package/$slug',
+  path: '/travel/package/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedBusinessSlugClaimRoute =
   AuthenticatedBusinessSlugClaimRouteImport.update({
     id: '/business/$slug/claim',
@@ -235,6 +241,7 @@ export interface FileRoutesByFullPath {
   '/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
   '/category/$slug/$city': typeof CategorySlugCityRoute
+  '/travel/package/$slug': typeof TravelPackageSlugRoute
   '/business/$slug/claim': typeof AuthenticatedBusinessSlugClaimRoute
   '/business/$slug/edit': typeof AuthenticatedBusinessSlugEditRoute
   '/city/$slug/category/$category': typeof CitySlugCategoryCategoryRoute
@@ -268,6 +275,7 @@ export interface FileRoutesByTo {
   '/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
   '/category/$slug/$city': typeof CategorySlugCityRoute
+  '/travel/package/$slug': typeof TravelPackageSlugRoute
   '/business/$slug/claim': typeof AuthenticatedBusinessSlugClaimRoute
   '/business/$slug/edit': typeof AuthenticatedBusinessSlugEditRoute
   '/city/$slug/category/$category': typeof CitySlugCategoryCategoryRoute
@@ -303,6 +311,7 @@ export interface FileRoutesById {
   '/_authenticated/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
   '/category/$slug_/$city': typeof CategorySlugCityRoute
+  '/travel/package/$slug': typeof TravelPackageSlugRoute
   '/_authenticated/business/$slug/claim': typeof AuthenticatedBusinessSlugClaimRoute
   '/_authenticated/business/$slug/edit': typeof AuthenticatedBusinessSlugEditRoute
   '/city/$slug_/category/$category': typeof CitySlugCategoryCategoryRoute
@@ -338,6 +347,7 @@ export interface FileRouteTypes {
     | '/business/new'
     | '/api/push/dispatch'
     | '/category/$slug/$city'
+    | '/travel/package/$slug'
     | '/business/$slug/claim'
     | '/business/$slug/edit'
     | '/city/$slug/category/$category'
@@ -371,6 +381,7 @@ export interface FileRouteTypes {
     | '/business/new'
     | '/api/push/dispatch'
     | '/category/$slug/$city'
+    | '/travel/package/$slug'
     | '/business/$slug/claim'
     | '/business/$slug/edit'
     | '/city/$slug/category/$category'
@@ -405,6 +416,7 @@ export interface FileRouteTypes {
     | '/_authenticated/business/new'
     | '/api/push/dispatch'
     | '/category/$slug_/$city'
+    | '/travel/package/$slug'
     | '/_authenticated/business/$slug/claim'
     | '/_authenticated/business/$slug/edit'
     | '/city/$slug_/category/$category'
@@ -435,6 +447,7 @@ export interface RootRouteChildren {
   TravelIndexRoute: typeof TravelIndexRoute
   ApiPushDispatchRoute: typeof ApiPushDispatchRoute
   CategorySlugCityRoute: typeof CategorySlugCityRoute
+  TravelPackageSlugRoute: typeof TravelPackageSlugRoute
   CitySlugCategoryCategoryRoute: typeof CitySlugCategoryCategoryRoute
 }
 
@@ -643,6 +656,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CategorySlugCityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/travel/package/$slug': {
+      id: '/travel/package/$slug'
+      path: '/travel/package/$slug'
+      fullPath: '/travel/package/$slug'
+      preLoaderRoute: typeof TravelPackageSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/business/$slug/claim': {
       id: '/_authenticated/business/$slug/claim'
       path: '/business/$slug/claim'
@@ -715,6 +735,7 @@ const rootRouteChildren: RootRouteChildren = {
   TravelIndexRoute: TravelIndexRoute,
   ApiPushDispatchRoute: ApiPushDispatchRoute,
   CategorySlugCityRoute: CategorySlugCityRoute,
+  TravelPackageSlugRoute: TravelPackageSlugRoute,
   CitySlugCategoryCategoryRoute: CitySlugCategoryCategoryRoute,
 }
 export const routeTree = rootRouteImport

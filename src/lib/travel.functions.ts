@@ -16,6 +16,7 @@ import {
   type TravelEnquiryRow,
 } from "./travel";
 import { normalizeIndianMobile } from "./phone";
+import { fetchEnquiryRows } from "./travel-enquiries-query";
 
 // A first guard in this server's memory: 3 enquiries per mobile number and 20 per IP in an hour (the IP number is high on purpose:
 // many phones share one mobile-network address). The database trigger in supabase/sql/travel_enquiries.sql is the real limit
@@ -48,13 +49,26 @@ export const submitTravelEnquiry = createServerFn({ method: "POST" })
     const user = await optionalUser();
     const supabase = createTravelClient(user?.token);
 
+    // A holiday package: only a package that is on the public site now may be linked (anything else is simply left out; the enquiry
+    // itself is never refused for it).
+    let packageId: string | null = null;
+    if (data.packageId) {
+      const { data: found } = await createTravelClient().from("travel_packages").select("id").eq("id", data.packageId).maybeSingle();
+      packageId = (found as { id?: string } | null)?.id ?? null;
+    }
+
     let lastError: DbError = null;
     for (let attempt = 0; attempt < 4; attempt++) {
       const ref = makeRefCode(attempt);
       // Not .select(): visitors may not read rows back (and the insert asks for no answer body).
-      const { error } = await supabase.from("travel_enquiries").insert(toDbRow({ ...data, mobile }, ref, user?.userId ?? null));
+      const { error } = await supabase.from("travel_enquiries").insert(toDbRow({ ...data, mobile }, ref, user?.userId ?? null, packageId));
       if (!error) return { ok: true, ref };
       lastError = error;
+      // The package column is not there yet (supabase/pending/travel-packages/03 not run): send it again without the link.
+      if (packageId && /package_id/.test(error.message ?? "")) {
+        packageId = null;
+        continue;
+      }
       if (/travel_enquiry_rate_limited/.test(error.message ?? "")) throw new Error(TRAVEL_RATE_LIMIT_MESSAGE);
       // The reference number was already taken: try another one.
       if (error.code === "23505" && /ref_code/.test(`${error.message} ${(error as { details?: string }).details ?? ""}`)) continue;
@@ -98,17 +112,14 @@ export const adminListTravelEnquiries = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<{ ready: boolean; rows: TravelEnquiryRow[] }> => {
     await requireAdmin(context);
     const supabase = context.supabase as unknown as SupabaseClient;
-    const { data, error } = await supabase
-      .from("travel_enquiries")
-      .select(`${LIST_COLUMNS}, admin_notes`)
-      .order("created_at", { ascending: false })
-      .limit(5000);
+    // With the name of each enquiry's holiday package (when the package link exists).
+    const { rows, error } = await fetchEnquiryRows(supabase);
     if (error) {
       const { isMissingTravelTable } = await import("./travel.server");
       if (isMissingTravelTable(error)) return { ready: false, rows: [] };
       throw new Error(error.message);
     }
-    return { ready: true, rows: ((data ?? []) as unknown as TravelDbRow[]).map(fromDbRow) };
+    return { ready: true, rows: rows.map(fromDbRow) };
   });
 
 /** Admin: how many enquiries are still "new" (the badge on the tab). 0 when the table does not exist yet. */

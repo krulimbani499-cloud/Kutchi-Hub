@@ -79,6 +79,8 @@ export function edgeProfileFor(pathname: string): EdgeProfile | null {
   // /business/new is the (logged-in) add-a-business form, not a business page.
   if (p === "/business/new") return null;
   if (/^\/(business|category|city)\/[^/]+$/.test(p)) return "page";
+  // One holiday package (travel packages: published ones only; anything else is a 404 and a 404 is never cached).
+  if (/^\/travel\/package\/[^/]+$/.test(p)) return "page";
   if (/^\/category\/[^/]+\/[^/]+$/.test(p)) return "page";
   if (/^\/city\/[^/]+\/category\/[^/]+$/.test(p)) return "page";
   return null;
