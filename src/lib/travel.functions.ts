@@ -17,6 +17,18 @@ import {
 } from "./travel";
 import { normalizeIndianMobile } from "./phone";
 import { fetchEnquiryRows } from "./travel-enquiries-query";
+import { todayInIndia } from "./india-date";
+import {
+  UDAIPUR_CLOSED_MESSAGE,
+  UDAIPUR_TRIP,
+  emptyUdaipurInput,
+  firstUdaipurError,
+  isUdaipurLive,
+  toUdaipurDbRow,
+  validateUdaipurForm,
+  type UdaipurData,
+  type UdaipurInput,
+} from "./udaipur-getaway";
 
 // A first guard in this server's memory: 3 enquiries per mobile number and 20 per IP in an hour (the IP number is high on purpose:
 // many phones share one mobile-network address). The database trigger in supabase/sql/travel_enquiries.sql is the real limit
@@ -77,6 +89,73 @@ export const submitTravelEnquiry = createServerFn({ method: "POST" })
     // Table missing (SQL not run yet) or any other refusal: the visitor is sent to WhatsApp / call instead of a database error.
     // Only the error code is logged: never the enquiry itself.
     console.error("[travel] enquiry not saved:", lastError?.code ?? "unknown", isMissingTravelTable(lastError ?? {}) ? "(table missing)" : "");
+    throw new Error(TRAVEL_NOT_READY_MESSAGE);
+  });
+
+/**
+ * The Udaipur Getaway form (the temporary trip on /travel). Same door as the normal enquiry: anybody may send it, a signed-in visitor's
+ * request is linked to their account, the same limits apply (3 per mobile number and 20 per IP an hour). The checks are the SAME
+ * function the browser runs (validateUdaipurForm, one schema per trip type). Saved as a holiday enquiry Ahmedabad -> Udaipur without
+ * a date; when the "udaipur-getaway" package is published it is linked too.
+ *
+ * Works before the SQL of supabase/pending/udaipur-getaway/ has run: if a column or rule is not there yet the row is saved again in
+ * the older shape (answers as a short text in the notes, today's date as the date, at most 20 adults), never refused for that.
+ */
+export const submitUdaipurEnquiry = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown): { data: UdaipurData; trap: boolean } => {
+    // Every box is text; anything else is treated as empty.
+    const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+    const form = Object.fromEntries(Object.keys(emptyUdaipurInput()).map((k) => [k, typeof raw[k] === "string" ? (raw[k] as string) : ""])) as UdaipurInput;
+    const checked = validateUdaipurForm(form);
+    if (!checked.data) throw new Error(firstUdaipurError(checked.errors));
+    return { data: checked.data, trap: form.website.trim() !== "" };
+  })
+  .handler(async ({ data: { data, trap } }): Promise<{ ok: true; ref: string }> => {
+    if (!isUdaipurLive()) throw new Error(UDAIPUR_CLOSED_MESSAGE);
+    // A bot filled the hidden field: say "thanks" and save nothing.
+    if (trap) return { ok: true, ref: makeRefCode() };
+
+    const { clientIp, createTravelClient, optionalUser } = await import("./travel.server");
+    if (!travelIpLimiter.take(clientIp()) || !travelPhoneLimiter.take(data.mobile)) throw new Error(TRAVEL_RATE_LIMIT_MESSAGE);
+
+    const user = await optionalUser();
+    const supabase = createTravelClient(user?.token);
+
+    // The package, only when it exists and is published (the public read rule says so); a missing table just means "no package".
+    const { data: found } = await createTravelClient().from("travel_packages").select("id").eq("slug", UDAIPUR_TRIP.packageSlug).maybeSingle();
+    const packageId = (found as { id?: string } | null)?.id ?? null;
+
+    const compat = { packageColumn: packageId !== null, tripColumns: true, datePlaceholder: false, capAdults: false };
+    let refAttempt = 0;
+    let lastError: DbError = null;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const ref = makeRefCode(refAttempt);
+      const row = toUdaipurDbRow(data, {
+        userId: user?.userId ?? null,
+        refCode: ref,
+        packageId: compat.packageColumn ? packageId : null,
+        tripColumns: compat.tripColumns,
+        datePlaceholder: compat.datePlaceholder ? todayInIndia() : null,
+        capAdults: compat.capAdults,
+      });
+      const { error } = await supabase.from("travel_enquiries").insert(row);
+      if (!error) return { ok: true, ref };
+      lastError = error;
+      const message = error.message ?? "";
+      if (/travel_enquiry_rate_limited/.test(message)) throw new Error(TRAVEL_RATE_LIMIT_MESSAGE);
+      // The reference number was already taken: try another one.
+      if (error.code === "23505" && /ref_code/.test(`${message} ${(error as { details?: string }).details ?? ""}`)) {
+        refAttempt++;
+        continue;
+      }
+      // An older database: take away what it does not know yet and send the row again.
+      if (compat.packageColumn && /package_id/.test(message)) compat.packageColumn = false;
+      else if (compat.tripColumns && /trip_type|details/.test(message)) compat.tripColumns = false;
+      else if (!compat.datePlaceholder && error.code === "23502" && /travel_date/.test(message)) compat.datePlaceholder = true;
+      else if (!compat.capAdults && /adults_range/.test(message)) compat.capAdults = true;
+      else break;
+    }
+    console.error("[travel] udaipur enquiry not saved:", lastError?.code ?? "unknown");
     throw new Error(TRAVEL_NOT_READY_MESSAGE);
   });
 

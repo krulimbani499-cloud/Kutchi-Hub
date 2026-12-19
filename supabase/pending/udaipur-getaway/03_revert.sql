@@ -1,0 +1,35 @@
+-- ============================================================================
+-- UDAIPUR GETAWAY - REVERT (only if you ever need to undo 01). EXPORT THE UDAIPUR ENQUIRIES FIRST (Travel Desk > Export CSV):
+-- dropping the two columns deletes the trip type and every answer of the form.
+-- Nothing is run by default: remove the leading "-- " of the block when you are sure.
+-- ============================================================================
+-- BEGIN;
+--   -- A row without a date cannot go back to NOT NULL: give those rows their creation day first.
+--   UPDATE public.travel_enquiries SET travel_date = (created_at AT TIME ZONE 'Asia/Kolkata')::date WHERE travel_date IS NULL;
+--   ALTER TABLE public.travel_enquiries ALTER COLUMN travel_date SET NOT NULL;
+--
+--   -- Bigger groups cannot stay under the old limit of 20 adults: look at them first (SELECT ... WHERE adults > 20), then:
+--   -- UPDATE public.travel_enquiries SET adults = 20 WHERE adults > 20;
+--   ALTER TABLE public.travel_enquiries DROP CONSTRAINT IF EXISTS travel_enquiries_adults_range;
+--   ALTER TABLE public.travel_enquiries ADD CONSTRAINT travel_enquiries_adults_range CHECK (adults BETWEEN 1 AND 20);
+--
+--   ALTER TABLE public.travel_enquiries DROP CONSTRAINT IF EXISTS travel_enquiries_details_chk;
+--   ALTER TABLE public.travel_enquiries DROP CONSTRAINT IF EXISTS travel_enquiries_trip_type_chk;
+--   ALTER TABLE public.travel_enquiries DROP COLUMN IF EXISTS details;
+--   ALTER TABLE public.travel_enquiries DROP COLUMN IF EXISTS trip_type;
+--
+--   -- The notification function as it was in supabase/sql/travel_enquiries.sql:
+--   CREATE OR REPLACE FUNCTION public.notify_admins_on_travel_enquiry()
+--   RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $f$
+--   BEGIN
+--     INSERT INTO public.notifications (user_id, type, title, body, link_url, entity_type, entity_id)
+--     SELECT ur.user_id, 'travel_enquiry', 'New travel enquiry ' || NEW.ref_code,
+--            initcap(NEW.service) || ': ' || COALESCE(NEW.from_city || ' to ', '') || NEW.to_city
+--              || ' on ' || to_char(NEW.travel_date, 'DD Mon YYYY') || ' - ' || NEW.name || ' (' || NEW.mobile || ')',
+--            '/admin', 'travel_enquiry', NEW.id
+--       FROM public.user_roles ur WHERE ur.role = 'admin';
+--     RETURN NEW;
+--   END
+--   $f$;
+--   REVOKE ALL ON FUNCTION public.notify_admins_on_travel_enquiry() FROM PUBLIC, anon, authenticated;
+-- COMMIT;

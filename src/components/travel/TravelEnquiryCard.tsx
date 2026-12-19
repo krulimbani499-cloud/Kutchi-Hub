@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { ServiceIcon } from "@/components/travel/ServiceIcon";
 import { telHref, whatsappHref } from "@/lib/phone";
+import { TRIP_TYPE_LABEL, TRIP_TYPES, udaipurDetailLines, type TripType } from "@/lib/udaipur-getaway";
 import {
   SERVICE_LABEL,
   STATUS_LABEL,
@@ -32,6 +33,16 @@ export const STATUS_STYLE: Record<TravelStatus, string> = {
 
 export const TRAVEL_SELECT_CLASS =
   "h-10 rounded-md border border-input bg-background px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
+
+/** The trip-type filter of the staff lists: everything, one Udaipur Getaway type, or the normal (non-Udaipur) enquiries. */
+export type TripFilter = "all" | TripType | "none";
+export const TRIP_FILTER_OPTIONS: { value: TripFilter; label: string }[] = [
+  { value: "all", label: "All trips" },
+  ...TRIP_TYPES.map((t) => ({ value: t as TripFilter, label: `Udaipur · ${TRIP_TYPE_LABEL[t].en}` })),
+  { value: "none", label: "Normal enquiries" },
+];
+export const matchesTripFilter = (r: { tripType?: TripType | null }, f: TripFilter): boolean =>
+  f === "all" || (f === "none" ? !r.tripType : r.tripType === f);
 
 export type TravelEnquiryPatch = { status?: TravelStatus; adminNotes?: string };
 
@@ -75,7 +86,14 @@ export function TravelEnquiryCard({
             <p className="mt-1 truncate text-base font-semibold text-foreground">{r.name}</p>
             <p className="text-sm text-muted-foreground">{r.mobile}</p>
           </div>
-          <Badge className={STATUS_STYLE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+          <div className="flex flex-col items-end gap-1">
+            <Badge className={STATUS_STYLE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+            {r.tripType && (
+              <Badge data-trip-badge={r.tripType} className="bg-violet-100 text-violet-900 hover:bg-violet-100">
+                Udaipur · {TRIP_TYPE_LABEL[r.tripType].en}
+              </Badge>
+            )}
+          </div>
         </div>
 
         <div className="rounded-lg bg-muted/50 p-2.5 text-sm">
@@ -89,6 +107,16 @@ export function TravelEnquiryCard({
             {datesText(r)} · {paxText(r.adults, r.children)}
             {r.travelClass ? ` · ${r.travelClass}` : ""}
           </p>
+          {r.tripType && (
+            <dl data-enquiry-details className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-border/60 pt-2 text-sm">
+              {udaipurDetailLines(r.tripType, r.details).map((l) => (
+                <div key={l.label} className="contents">
+                  <dt className="text-muted-foreground">{l.label}</dt>
+                  <dd className="min-w-0 break-words font-medium text-foreground">{l.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {r.notes && <p className="mt-1 whitespace-pre-wrap break-words text-foreground">“{r.notes}”</p>}
         </div>
 

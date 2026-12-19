@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClipboardList, MessageCircle, PhoneCall, Ticket } from "lucide-react";
 import { PackagesSection } from "@/components/travel/PackagesSection";
+import { UdaipurGetawayCard } from "@/components/travel/UdaipurGetawayCard";
 import { TravelEnquiryForm } from "@/components/travel/TravelEnquiryForm";
 import { ServiceIcon } from "@/components/travel/ServiceIcon";
 import { siteWhatsappHref } from "@/lib/contact";
@@ -8,6 +9,7 @@ import { BASE_URL, breadcrumbLd, canonical, ldScript } from "@/lib/seo";
 import { SERVICE_LABEL, TRAVEL_SERVICES, chatNowText, isTravelService, type TravelService } from "@/lib/travel";
 import { getLivePackage, listLivePackages } from "@/lib/travel-packages.functions";
 import { PACKAGE_SLUG_RE } from "@/lib/travel-packages";
+import { UDAIPUR_TRIP, isUdaipurLive } from "@/lib/udaipur-getaway";
 
 const TITLE = "Train, Flight & Bus Booking | Kutchi Hub";
 const DESCRIPTION =
@@ -16,8 +18,9 @@ const DESCRIPTION =
 export const Route = createFileRoute("/travel/")({
   // ?service=train|flight|bus|hotel|holiday preselects a service (links from reels and banners). Anything else is ignored.
   // ?package=<slug> is the "Enquire now" button of a package page: the form is filled in for that package.
-  validateSearch: (search: Record<string, unknown>): { service?: TravelService; package?: string } => ({
-    ...(isTravelService(search.service) ? { service: search.service } : {}),
+  validateSearch: (search: Record<string, unknown>): { service?: TravelService | "udaipur"; package?: string } => ({
+    // ?service=udaipur (the link shared on Instagram / WhatsApp) opens the Udaipur Getaway form, but only while that feature is on.
+    ...(isTravelService(search.service) ? { service: search.service } : search.service === "udaipur" && isUdaipurLive() ? { service: "udaipur" as const } : {}),
     ...(typeof search.package === "string" && PACKAGE_SLUG_RE.test(search.package) && search.package.length <= 100 ? { package: search.package } : {}),
   }),
   loaderDeps: ({ search }) => ({ pkg: search.package ?? null }),
@@ -78,7 +81,7 @@ function TravelPage() {
           <p className="mt-2 text-base font-semibold text-white/95 sm:text-lg">Train • Flight • Bus • Hotel • Holiday Package</p>
           <a
             data-travel-chat
-            href={siteWhatsappHref(chatNowText(service ?? null))}
+            href={siteWhatsappHref(service === "udaipur" ? `Hi Kutchi Hub, I want to book the ${UDAIPUR_TRIP.title}. Please help me.` : chatNowText(service ?? null))}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#128c4a] shadow-md transition-colors hover:bg-white/90"
@@ -89,9 +92,11 @@ function TravelPage() {
       </section>
 
       <div className="mx-auto -mt-10 max-w-2xl px-3 sm:-mt-12 sm:px-4">
+        <UdaipurGetawayCard />
+
         <PackagesSection packages={packages} />
 
-        <div className="rounded-2xl border border-border bg-background p-4 shadow-lg sm:p-6">
+        <div id="travel-form" className="scroll-mt-20 rounded-2xl border border-border bg-background p-4 shadow-lg sm:p-6">
           <TravelEnquiryForm initialService={selected ? "holiday" : (service ?? null)} packagePrefill={selected} />
         </div>
 

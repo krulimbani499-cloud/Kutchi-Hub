@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { CheckCircle2, Copy, Loader2, MessageCircle, Package, Send, X } from "lucide-react";
+import { CheckCircle2, Copy, Landmark, Loader2, MessageCircle, Package, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ServiceIcon } from "@/components/travel/ServiceIcon";
+import { FIELD, Field } from "@/components/travel/form-parts";
+import { UdaipurGetawayForm } from "@/components/travel/UdaipurGetawayForm";
+import { UDAIPUR_TRIP, isUdaipurLive } from "@/lib/udaipur-getaway";
 import { siteWhatsappHref } from "@/lib/contact";
 import { todayInIndia } from "@/lib/india-date";
 import { normalizeIndianMobile } from "@/lib/phone";
@@ -26,35 +29,19 @@ import {
   type TravelSummary,
 } from "@/lib/travel";
 
-const FIELD = "h-12 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-base shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6a00]/60 disabled:opacity-60";
-
-function Field({ label, gu, error, htmlFor, children, hint }: { label: string; gu: string; error?: string; htmlFor: string; children: ReactNode; hint?: string }) {
-  return (
-    <div className="min-w-0">
-      <label htmlFor={htmlFor} className="mb-1 block text-sm font-semibold text-foreground">
-        {label} <span className="font-normal text-muted-foreground">/ {gu}</span>
-      </label>
-      {children}
-      {hint && !error && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-      {error && (
-        <p id={`${htmlFor}-error`} role="alert" className="mt-1 text-xs font-medium text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 type Done = { ref: string; summary: TravelSummary };
 
 /**
  * The enquiry form of /travel. Server-rendered (so the fields are in the page's HTML), then it works in the browser:
  * checks the fields with the same rules as the server, sends the enquiry, shows the reference number and a WhatsApp button.
  */
+/** The choices of the service tiles: the five services, and the Udaipur Getaway (its own form; saved as a holiday enquiry). */
+export type FormService = TravelService | "udaipur";
+
 export type PackagePrefill = { id: string; title: string; destination: string };
 
-export function TravelEnquiryForm({ initialService, packagePrefill = null }: { initialService: TravelService | null; packagePrefill?: PackagePrefill | null }) {
-  const [service, setService] = useState<TravelService | null>(initialService);
+export function TravelEnquiryForm({ initialService, packagePrefill = null }: { initialService: FormService | null; packagePrefill?: PackagePrefill | null }) {
+  const [service, setService] = useState<FormService | null>(initialService);
   // "Enquire now" on a package page: the enquiry is for that package (service Holiday Package, To city = its destination, its name in
   // the notes). The person can take the package off again with the x.
   const [pkg, setPkg] = useState<PackagePrefill | null>(packagePrefill);
@@ -110,9 +97,10 @@ export function TravelEnquiryForm({ initialService, packagePrefill = null }: { i
     };
   }, []);
 
-  const pickService = (s: TravelService) => {
+  const pickService = (s: FormService) => {
     setService(s);
     setErrors((e) => ({ ...e, service: undefined }));
+    if (s === "udaipur") return;
     // The class list belongs to the service: drop a class that the new service does not offer.
     const options = CLASS_OPTIONS[s];
     if (options && !options.includes(travelClass)) setTravelClass("");
@@ -121,7 +109,8 @@ export function TravelEnquiryForm({ initialService, packagePrefill = null }: { i
 
   const today = todayInIndia();
   const hotel = service === "hotel";
-  const classOptions = service ? CLASS_OPTIONS[service] : undefined;
+  const classOptions = service && service !== "udaipur" ? CLASS_OPTIONS[service] : undefined;
+  const udaipurOn = isUdaipurLive();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -217,35 +206,65 @@ export function TravelEnquiryForm({ initialService, packagePrefill = null }: { i
     );
   }
 
+  const tiles = (
+    <div id="travel-services" className="scroll-mt-24">
+      <p className="mb-2 text-sm font-bold text-foreground">
+        What do you want to book? <span className="font-normal text-muted-foreground">/ શું બુક કરવું છે?</span>
+      </p>
+      <div role="group" aria-label="Service" className={`grid grid-cols-3 gap-2 sm:gap-3 ${udaipurOn ? "sm:grid-cols-6" : "sm:grid-cols-5"}`}>
+        {TRAVEL_SERVICES.map((s) => {
+          const on = service === s;
+          return (
+            <button
+              key={s}
+              type="button"
+              data-service={s}
+              aria-pressed={on}
+              onClick={() => pickService(s)}
+              className={`flex min-h-[84px] flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 py-2 text-center transition-colors ${
+                on ? "border-[#ff6a00] bg-[#fff4ea] text-[#c24e00] shadow-sm" : "border-border bg-background text-foreground hover:border-[#ff6a00]/50"
+              }`}
+            >
+              <ServiceIcon service={s} className={`h-7 w-7 ${on ? "text-[#ff6a00]" : "text-muted-foreground"}`} />
+              <span className="text-sm font-bold leading-tight">{SERVICE_LABEL[s].en}</span>
+              <span className="text-[11px] leading-tight text-muted-foreground">{SERVICE_LABEL[s].gu}</span>
+            </button>
+          );
+        })}
+        {udaipurOn && (
+          <button
+            type="button"
+            data-service="udaipur"
+            aria-pressed={service === "udaipur"}
+            onClick={() => pickService("udaipur")}
+            className={`relative flex min-h-[84px] flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 py-2 text-center transition-colors ${
+              service === "udaipur" ? "border-[#ff6a00] bg-[#fff4ea] text-[#c24e00] shadow-sm" : "border-border bg-background text-foreground hover:border-[#ff6a00]/50"
+            }`}
+          >
+            <span data-udaipur-limited className="absolute -top-2 right-1 rounded-full bg-[#e5202a] px-2 py-0.5 text-[10px] font-extrabold uppercase leading-none text-white shadow">Limited</span>
+            <Landmark className={`h-7 w-7 ${service === "udaipur" ? "text-[#ff6a00]" : "text-muted-foreground"}`} aria-hidden />
+            <span className="text-sm font-bold leading-tight">{UDAIPUR_TRIP.title}</span>
+            <span className="text-[11px] leading-tight text-muted-foreground">ઉદયપુર ગેટઅવે</span>
+          </button>
+        )}
+      </div>
+      {errors.service && <p role="alert" className="mt-2 text-xs font-medium text-destructive">{errors.service}</p>}
+    </div>
+  );
+
+  // The Udaipur Getaway has its own questions below the same tiles.
+  if (service === "udaipur" && udaipurOn) {
+    return (
+      <div className="space-y-5">
+        {tiles}
+        <UdaipurGetawayForm />
+      </div>
+    );
+  }
+
   return (
     <form data-travel-form onSubmit={submit} noValidate className="space-y-5">
-      <div id="travel-services" className="scroll-mt-24">
-        <p className="mb-2 text-sm font-bold text-foreground">
-          What do you want to book? <span className="font-normal text-muted-foreground">/ શું બુક કરવું છે?</span>
-        </p>
-        <div role="group" aria-label="Service" className="grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-3">
-          {TRAVEL_SERVICES.map((s) => {
-            const on = service === s;
-            return (
-              <button
-                key={s}
-                type="button"
-                data-service={s}
-                aria-pressed={on}
-                onClick={() => pickService(s)}
-                className={`flex min-h-[84px] flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 py-2 text-center transition-colors ${
-                  on ? "border-[#ff6a00] bg-[#fff4ea] text-[#c24e00] shadow-sm" : "border-border bg-background text-foreground hover:border-[#ff6a00]/50"
-                }`}
-              >
-                <ServiceIcon service={s} className={`h-7 w-7 ${on ? "text-[#ff6a00]" : "text-muted-foreground"}`} />
-                <span className="text-sm font-bold leading-tight">{SERVICE_LABEL[s].en}</span>
-                <span className="text-[11px] leading-tight text-muted-foreground">{SERVICE_LABEL[s].gu}</span>
-              </button>
-            );
-          })}
-        </div>
-        {errors.service && <p role="alert" className="mt-2 text-xs font-medium text-destructive">{errors.service}</p>}
-      </div>
+      {tiles}
 
       {pkg && (
         <div data-travel-package-banner className="flex items-start gap-2 rounded-xl border border-[#ff6a00]/30 bg-[#fff4ea] p-3 text-sm">

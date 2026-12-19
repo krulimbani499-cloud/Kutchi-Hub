@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ListSearchInput } from "@/components/ListSearchInput";
 import { PACKAGES_KEY, PackagesAdmin } from "@/components/travel-admin/PackagesAdmin";
-import { TRAVEL_SELECT_CLASS, TravelEnquiryCard, type TravelEnquiryPatch } from "@/components/travel/TravelEnquiryCard";
+import { TRAVEL_SELECT_CLASS, TRIP_FILTER_OPTIONS, TravelEnquiryCard, matchesTripFilter, type TravelEnquiryPatch, type TripFilter } from "@/components/travel/TravelEnquiryCard";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { supabase } from "@/integrations/supabase/client";
 import { matchesSearch } from "@/lib/list-search";
@@ -59,13 +59,14 @@ function EnquiriesView({ userId }: { userId: string }) {
     retry: false,
   });
   const [status, setStatus] = useState<TravelStatus | "all">("all");
+  const [trip, setTrip] = useState<TripFilter>("all");
   const [search, setSearch] = useState("");
   const q = useDebouncedValue(search, 250);
   const rows = useMemo(() => data ?? [], [data]);
   const newCount = rows.filter((r) => r.status === "new").length;
   const shown = useMemo(
-    () => rows.filter((r) => (status === "all" || r.status === status) && matchesSearch(q, { text: [r.name, r.refCode, r.fromCity, r.toCity, r.notes, r.packageTitle], phones: [r.mobile] })),
-    [rows, status, q],
+    () => rows.filter((r) => (status === "all" || r.status === status) && matchesTripFilter(r, trip) && matchesSearch(q, { text: [r.name, r.refCode, r.fromCity, r.toCity, r.notes, r.packageTitle, r.tripType], phones: [r.mobile] })),
+    [rows, status, trip, q],
   );
 
   /** What is on screen (the current filter + search) as a CSV file; a UTF-8 BOM keeps Gujarati readable in Excel. */
@@ -105,6 +106,11 @@ function EnquiriesView({ userId }: { userId: string }) {
           <option value="all">All statuses</option>
           {TRAVEL_STATUSES.map((s) => (
             <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+          ))}
+        </select>
+        <select aria-label="Filter by trip type" data-trip-filter className={TRAVEL_SELECT_CLASS} value={trip} onChange={(e) => setTrip(e.target.value as TripFilter)}>
+          {TRIP_FILTER_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>{o.label}</option>
           ))}
         </select>
       </div>

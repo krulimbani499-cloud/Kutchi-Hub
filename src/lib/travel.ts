@@ -7,6 +7,7 @@ import { z } from "zod";
 import { csvCell } from "./quick-add";
 import { todayInIndia } from "./india-date";
 import { normalizeIndianMobile, PHONE_ERROR } from "./phone";
+import { isTripType, TRIP_TYPE_LABEL, udaipurDetailLines, udaipurDetailsCsv, type DetailsJson, type TripType } from "./udaipur-getaway";
 
 export const TRAVEL_SERVICES = ["train", "flight", "bus", "hotel", "holiday"] as const;
 export type TravelService = (typeof TRAVEL_SERVICES)[number];
@@ -172,7 +173,8 @@ export type TravelSummary = {
   service: TravelService;
   fromCity: string | null;
   toCity: string | null;
-  travelDate: string;
+  /** Empty for the Udaipur Getaway (its batch date is not fixed). */
+  travelDate: string | null;
   returnDate: string | null;
   adults: number;
   children: number;
@@ -188,6 +190,9 @@ export type TravelEnquiryRow = TravelSummary & {
   adminNotes: string | null;
   /** The name of the holiday package the enquiry is about (staff screens only); null / missing for a normal enquiry. */
   packageTitle?: string | null;
+  /** Udaipur Getaway only (needs supabase/pending/udaipur-getaway/): which kind of trip, and the extra answers of the form. */
+  tripType?: TripType | null;
+  details?: DetailsJson | null;
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -211,6 +216,7 @@ export function paxText(adults: number, children: number): string {
 
 /** The dates line: "24 Dec 2026 → 28 Dec 2026" (a hotel says check-in / check-out). */
 export function datesText(s: Pick<TravelSummary, "service" | "travelDate" | "returnDate">): string {
+  if (!s.travelDate) return "Date: to be fixed";
   const out = prettyDate(s.travelDate);
   if (!s.returnDate) return out;
   return s.service === "hotel" ? `${out} to ${prettyDate(s.returnDate)}` : `${out} → ${prettyDate(s.returnDate)}`;
@@ -220,7 +226,7 @@ function detailLines(s: TravelSummary): string[] {
   return [
     `Service: ${SERVICE_LABEL[s.service].en}`,
     s.service === "hotel" ? `Hotel city: ${s.toCity ?? "-"}` : `Route: ${routeText(s)}`,
-    `${s.service === "hotel" ? "Check-in / out" : "Date"}: ${datesText(s)}`,
+    s.travelDate ? `${s.service === "hotel" ? "Check-in / out" : "Date"}: ${datesText(s)}` : "Date: to be fixed",
     `Passengers: ${paxText(s.adults, s.children)}`,
     ...(s.travelClass ? [`Class: ${s.travelClass}`] : []),
     ...(s.notes ? [`Notes: ${s.notes}`] : []),
@@ -243,8 +249,9 @@ export function chatNowText(service: TravelService | null): string {
 
 /** The polite first reply the admin sends to a customer from the admin screen. */
 export function adminReplyText(r: TravelEnquiryRow): string {
+  const what = r.tripType ? `Udaipur Getaway (${TRIP_TYPE_LABEL[r.tripType].en}) seat request` : `${SERVICE_LABEL[r.service].en.toLowerCase()} enquiry`;
   return [
-    `Hello ${r.name}, this is Kutchi Hub Travel. Thank you for your ${SERVICE_LABEL[r.service].en.toLowerCase()} enquiry (Ref ${r.refCode}).`,
+    `Hello ${r.name}, this is Kutchi Hub Travel. Thank you for your ${what} (Ref ${r.refCode}).`,
     `${routeText(r)}, ${datesText(r)}, ${paxText(r.adults, r.children)}.`,
     "We are checking the best options for you and will share them shortly. Please tell us if you want to change anything.",
   ].join("\n");
@@ -256,6 +263,7 @@ export function copyDetailsText(r: TravelEnquiryRow): string {
     `Ref: ${r.refCode}`,
     `Received: ${new Date(r.createdAt).toISOString().slice(0, 16).replace("T", " ")} UTC`,
     ...(r.packageTitle ? [`Package: ${r.packageTitle}`] : []),
+    ...(r.tripType ? [`Trip: Udaipur Getaway (${TRIP_TYPE_LABEL[r.tripType].en})`, ...udaipurDetailLines(r.tripType, r.details).map((l) => `${l.label}: ${l.value}`)] : []),
     ...detailLines(r),
     `Status: ${STATUS_LABEL[r.status]}`,
     ...(r.adminNotes ? [`Admin notes: ${r.adminNotes}`] : []),
@@ -274,7 +282,7 @@ export function timeAgo(iso: string, now: number = Date.now()): string {
   return d < 30 ? `${d} day${d === 1 ? "" : "s"} ago` : prettyDate(iso.slice(0, 10));
 }
 
-export const TRAVEL_CSV_HEADER = ["Ref", "Received (UTC)", "Name", "Mobile", "Service", "From", "To", "Travel date", "Return date", "Adults", "Children", "Class", "Notes", "Status", "Admin notes", "Package"];
+export const TRAVEL_CSV_HEADER = ["Ref", "Received (UTC)", "Name", "Mobile", "Service", "From", "To", "Travel date", "Return date", "Adults", "Children", "Class", "Notes", "Status", "Admin notes", "Package", "Trip type", "Details"];
 
 /** The enquiries as CSV text (UTF-8 BOM is added by the download code), newest first: ready to import into a CRM. */
 export function buildTravelCsv(rows: readonly TravelEnquiryRow[]): string {
@@ -297,6 +305,8 @@ export function buildTravelCsv(rows: readonly TravelEnquiryRow[]): string {
       STATUS_LABEL[r.status],
       r.adminNotes,
       r.packageTitle ?? null,
+      r.tripType ? TRIP_TYPE_LABEL[r.tripType].en : null,
+      udaipurDetailsCsv(r.tripType ?? null, r.details) || null,
     ]
       .map(csvCell)
       .join(","),
@@ -314,7 +324,7 @@ export type TravelDbRow = {
   service: TravelService;
   from_city: string | null;
   to_city: string | null;
-  travel_date: string;
+  travel_date: string | null;
   return_date: string | null;
   adults: number;
   children: number;
@@ -325,6 +335,9 @@ export type TravelDbRow = {
   /** Staff reads only (needs supabase/pending/travel-packages/03): the package link and its name (PostgREST embed). */
   package_id?: string | null;
   travel_packages?: { title: string } | { title: string }[] | null;
+  /** Staff reads only (needs supabase/pending/udaipur-getaway/): the Udaipur Getaway trip type and answers. */
+  trip_type?: string | null;
+  details?: DetailsJson | null;
 };
 
 export const fromDbRow = (r: TravelDbRow): TravelEnquiryRow => ({
@@ -345,4 +358,6 @@ export const fromDbRow = (r: TravelDbRow): TravelEnquiryRow => ({
   status: r.status,
   adminNotes: r.admin_notes ?? null,
   packageTitle: (Array.isArray(r.travel_packages) ? r.travel_packages[0]?.title : r.travel_packages?.title) ?? null,
+  tripType: isTripType(r.trip_type) ? r.trip_type : null,
+  details: r.details && typeof r.details === "object" ? r.details : null,
 });
