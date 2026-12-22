@@ -21,6 +21,7 @@ import {
   monthLabel,
   nextMonths,
   pickFromText,
+  prefillPatch,
   trainClassLabel,
   travellersText,
   validateSearch,
@@ -29,6 +30,7 @@ import {
   type SearchField,
   type SearchState,
   type SearchTab,
+  type TravelPrefill,
 } from "@/lib/travel-search";
 import { isUdaipurLive } from "@/lib/udaipur-getaway";
 
@@ -46,7 +48,18 @@ type Step = { kind: "search" } | { kind: "details" } | { kind: "done"; ref: stri
  * checks the search (lib/travel-search.ts), then the "Almost done!" step asks for name + mobile and sends the enquiry (the same server
  * function as before: nothing is paid or priced on the site).
  */
-export function TravelSearchCard({ service, command, packagePrefill }: { service: SearchTab | null; command: TravelCommand | null; packagePrefill: PackagePrefill | null }) {
+export function TravelSearchCard({
+  service,
+  command,
+  packagePrefill,
+  prefill = null,
+}: {
+  service: SearchTab | null;
+  command: TravelCommand | null;
+  packagePrefill: PackagePrefill | null;
+  /** Boxes filled in by the address (?from=AMD&to=BOM&date=...), e.g. from the home page's search. */
+  prefill?: TravelPrefill | null;
+}) {
   const udaipurOn = isUdaipurLive();
   const [tab, setTab] = useState<SearchTab>(service ?? "flight");
   const [s, setS] = useState<SearchState>(() => {
@@ -73,6 +86,15 @@ export function TravelSearchCard({ service, command, packagePrefill }: { service
   useEffect(() => {
     if (service) switchTab(service);
   }, [service]);
+
+  // ?from= ?to= ?date= ... in the address: fill the boxes of the (already chosen) tab. Past dates and anything the boxes would refuse are skipped.
+  const prefillKey = prefill ? JSON.stringify(prefill) : "";
+  useEffect(() => {
+    if (!prefill) return;
+    const patch = prefillPatch(service ?? "flight", prefill, today);
+    if (Object.keys(patch).length) setS((p) => ({ ...p, ...patch }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefillKey, service]);
 
   // "Enquire now" on a package page: a holiday search for that package's destination.
   useEffect(() => {

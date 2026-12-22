@@ -257,3 +257,12 @@ export function searchCities(text: string, mode: CityMode, limit = 8): CityOptio
   scored.sort((a, b) => a.s - b.s || a.c.name.localeCompare(b.c.name));
   return scored.slice(0, limit).map((x) => x.c);
 }
+
+/** A city by its airport code ("AMD") or railway station code ("BCT"), whichever the mode asks for first. null when no listed place has it. */
+export function findCityByCode(text: string, mode: CityMode): CityOption | null {
+  const q = text.trim().toLowerCase();
+  if (!/^[a-z0-9]{2,6}$/.test(q)) return null;
+  const byAirport = () => CITIES.find((c) => c.code !== "" && c.code.toLowerCase() === q) ?? null;
+  const byStation = () => CITIES.find((c) => c.station !== "" && c.station.toLowerCase() === q) ?? null;
+  return mode === "train" ? (byStation() ?? byAirport()) : (byAirport() ?? byStation());
+}

@@ -4,7 +4,7 @@
 // line. Everything extra goes into travel_enquiries.details (a JSON column), so no new database column is needed.
 import { todayInIndia } from "./india-date";
 import { type TravelEnquiryInput, type TravelService } from "./travel";
-import { cityCode, findCity, type CityMode, type CityOption } from "./travel-cities";
+import { cityCode, findCity, findCityByCode, type CityMode, type CityOption } from "./travel-cities";
 
 export type SearchTab = TravelService | "udaipur";
 
@@ -362,3 +362,99 @@ export const POPULAR_ROUTES: readonly PopularRoute[] = [
   { tab: "bus", from: "Ahmedabad", to: "Udaipur" },
   { tab: "bus", from: "Bhuj", to: "Ahmedabad" },
 ];
+
+// ---- Links into the search card (?service=flight&from=AMD&to=BOM&date=2026-12-24) -----------------------------------------------------
+// The home page's little search sends its answers to /travel in the address; /travel reads them here and fills the card. Nothing is
+// trusted: every value is cut down to what the card could have produced itself, anything else is dropped.
+
+/** What the address may carry besides ?service= / ?package=. All optional. */
+export type TravelPrefill = {
+  /** A place name ("Ahmedabad") or an airport / station code ("AMD"). */
+  from?: string;
+  to?: string;
+  /** Travel date / check-in, "2026-12-24". */
+  date?: string;
+  /** Return date / check-out. */
+  return?: string;
+  /** Holidays: "2027-01". */
+  month?: string;
+  adults?: number;
+  children?: number;
+};
+
+const PREFILL_KEYS = ["from", "to", "date", "return", "month", "adults", "children"] as const;
+
+const textParam = (v: unknown): string | undefined => {
+  if (typeof v !== "string" && typeof v !== "number") return undefined;
+  const t = String(v).replace(/\s+/g, " ").trim();
+  return t.length >= 2 && t.length <= 80 ? t : undefined;
+};
+const isoParam = (v: unknown): string | undefined => {
+  if (typeof v !== "string" || !isIso(v)) return undefined;
+  const [y, m, d] = v.split("-").map(Number);
+  const back = new Date(Date.UTC(y, m - 1, d));
+  return back.getUTCFullYear() === y && back.getUTCMonth() === m - 1 && back.getUTCDate() === d ? v : undefined;
+};
+const countParam = (v: unknown, min: number, max: number): number | undefined => {
+  const n = typeof v === "number" ? v : typeof v === "string" && /^\d{1,2}$/.test(v) ? Number(v) : NaN;
+  return Number.isInteger(n) && n >= min && n <= max ? n : undefined;
+};
+
+/** The valid prefill values of an address' search part (unknown keys and bad values are dropped; {} when there is nothing). */
+export function cleanPrefill(search: Record<string, unknown>): TravelPrefill {
+  const out: TravelPrefill = {};
+  const from = textParam(search.from);
+  const to = textParam(search.to);
+  const date = isoParam(search.date);
+  const ret = isoParam(search.return);
+  const month = typeof search.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month) ? search.month : undefined;
+  const adults = countParam(search.adults, 1, MAX_ADULTS_SEARCH);
+  const children = countParam(search.children, 0, MAX_CHILDREN_SEARCH);
+  if (from) out.from = from;
+  if (to) out.to = to;
+  if (date) out.date = date;
+  if (ret) out.return = ret;
+  if (month) out.month = month;
+  if (adults !== undefined) out.adults = adults;
+  if (children !== undefined) out.children = children;
+  return out;
+}
+
+/** A place from the address: a listed name, else an airport / station code, else the text as typed (any town is fine). */
+export function pickFromParam(text: string, tab: SearchTab): CityPick | null {
+  const byName = findCity(text);
+  if (byName) return pickFromOption(byName);
+  const byCode = findCityByCode(text, cityModeOf(tab));
+  return byCode ? pickFromOption(byCode) : pickFromText(text);
+}
+
+/** The prefill as a patch for the card's state: dates in the past and other values the card would refuse are left out. */
+export function prefillPatch(tab: SearchTab, p: TravelPrefill, today: string = todayInIndia()): Partial<SearchState> {
+  const patch: Partial<SearchState> = {};
+  if (tab === "udaipur") return patch;
+  if (p.from && tab !== "hotel" && tab !== "holiday") patch.from = pickFromParam(p.from, tab);
+  if (p.to) patch.to = pickFromParam(p.to, tab);
+  if (p.date && p.date >= today && tab !== "holiday") patch.date = p.date;
+  const checkIn = patch.date ?? "";
+  if (p.return && (tab === "flight" || tab === "hotel") && p.return >= (checkIn || today) && !(tab === "hotel" && p.return <= checkIn)) {
+    patch.returnDate = p.return;
+    if (tab === "flight") patch.tripWay = "round-trip";
+  }
+  if (p.month && tab === "holiday") patch.month = p.month;
+  if (p.adults !== undefined) patch.adults = p.adults;
+  if (p.children !== undefined) patch.children = p.children;
+  return patch;
+}
+
+/** The address' search part for the card's current boxes (what the home page's search sends to /travel). */
+export function prefillFromState(tab: SearchTab, s: Pick<SearchState, "from" | "to" | "date" | "month" | "adults">): TravelPrefill {
+  const mode = cityModeOf(tab);
+  const place = (c: CityPick | null) => (c ? cityCode(c, mode) || c.name : "");
+  const out: TravelPrefill = {};
+  if (tab !== "hotel" && tab !== "holiday" && s.from) out.from = place(s.from);
+  if (s.to) out.to = place(s.to);
+  if (s.date && tab !== "holiday") out.date = s.date;
+  if (tab === "holiday" && s.month) out.month = s.month;
+  if (s.adults > 1) out.adults = s.adults;
+  return out;
+}

@@ -13,7 +13,7 @@ import ogImage from "@/assets/kutchi-hub-og.jpg";
 import { CitySelector } from "@/components/layout/CitySelector";
 import { DownloadAppButton } from "@/components/DownloadAppButton";
 import { CityPushCard } from "@/components/CityPushCard";
-import { TravelBookingsSection } from "@/components/home/TravelBookingsSection";
+import { TravelHomeSection } from "@/components/home/TravelHomeSection";
 
 // Lazy-load below-the-fold sections to speed up initial paint
 const MarketingBanner = lazy(() =>
@@ -172,7 +172,7 @@ function HomePage() {
       <Suspense fallback={null}><MarketingBanner /></Suspense>
 
       {/* Travel Booking: enquiry page /travel (our team books train / flight / bus / hotel / holiday and calls back). Above the fold on purpose. */}
-      <TravelBookingsSection />
+      <TravelHomeSection />
 
       {/* Promo banner + feature tiles row */}
       <ScrollReveal as="section" className="mx-auto w-full max-w-7xl px-4 py-6">

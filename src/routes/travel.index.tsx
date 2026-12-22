@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClipboardList, PhoneCall, Ticket } from "lucide-react";
 import { ServiceIcon } from "@/components/travel/ServiceIcon";
@@ -8,6 +8,7 @@ import { BASE_URL, breadcrumbLd, canonical, ldScript } from "@/lib/seo";
 import { SERVICE_LABEL, TRAVEL_SERVICES, chatNowText, isTravelService, type TravelService } from "@/lib/travel";
 import { getLivePackage, listLivePackages } from "@/lib/travel-packages.functions";
 import { PACKAGE_SLUG_RE } from "@/lib/travel-packages";
+import { cleanPrefill, type TravelPrefill } from "@/lib/travel-search";
 import { UDAIPUR_TRIP, isUdaipurLive } from "@/lib/udaipur-getaway";
 
 const TITLE = "Train, Flight & Bus Booking | Kutchi Hub";
@@ -17,7 +18,9 @@ const DESCRIPTION =
 export const Route = createFileRoute("/travel/")({
   // ?service=train|flight|bus|hotel|holiday preselects a service (links from reels and banners). Anything else is ignored.
   // ?package=<slug> is the "Enquire now" button of a package page: the form is filled in for that package.
-  validateSearch: (search: Record<string, unknown>): { service?: TravelService | "udaipur"; package?: string } => ({
+  // ?from= ?to= ?date= ?return= ?month= ?adults= ?children= fill the search boxes (the home page's search sends them): see cleanPrefill.
+  validateSearch: (search: Record<string, unknown>): { service?: TravelService | "udaipur"; package?: string } & TravelPrefill => ({
+    ...cleanPrefill(search),
     // ?service=udaipur (the link shared on Instagram / WhatsApp) opens the Udaipur Getaway form, but only while that feature is on.
     ...(isTravelService(search.service) ? { service: search.service } : search.service === "udaipur" && isUdaipurLive() ? { service: "udaipur" as const } : {}),
     ...(typeof search.package === "string" && PACKAGE_SLUG_RE.test(search.package) && search.package.length <= 100 ? { package: search.package } : {}),
@@ -81,6 +84,12 @@ function TravelPage() {
   // The router can hand over the address' ?service= as it was typed, so it is checked again here: anything else is ignored.
   const service = isTravelService(search.service) || (search.service === "udaipur" && isUdaipurLive()) ? search.service : undefined;
   const { packages, selected } = Route.useLoaderData();
+  // The boxes the address asks to be filled in (null when it asks for none). Rebuilt only when a value changes.
+  const { from, to, date, return: returnDate, month, adults, children } = search;
+  const prefill = useMemo<TravelPrefill | null>(() => {
+    const p: TravelPrefill = { from, to, date, return: returnDate, month, adults, children };
+    return Object.values(p).some((v) => v !== undefined) ? p : null;
+  }, [from, to, date, returnDate, month, adults, children]);
   // "Popular routes", "Book now" and "Plan a group trip" ask the search card to open a tab (and fill it in). Each request has a new number,
   // so asking for the same tab twice still works.
   const [command, setCommand] = useState<TravelCommand | null>(null);
@@ -103,7 +112,7 @@ function TravelPage() {
       </section>
 
       <div className="relative z-10 mx-auto -mt-[4.5rem] max-w-[1200px] px-3 sm:-mt-24 sm:px-4">
-        <TravelSearchCard service={selected ? "holiday" : (service ?? null)} command={command} packagePrefill={selected} />
+        <TravelSearchCard service={selected ? "holiday" : (service ?? null)} command={command} packagePrefill={selected} prefill={prefill} />
       </div>
 
       <OffersSection packages={packages} onCommand={send} />
