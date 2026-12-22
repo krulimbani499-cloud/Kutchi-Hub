@@ -7,7 +7,7 @@ import { z } from "zod";
 import { csvCell } from "./quick-add";
 import { todayInIndia } from "./india-date";
 import { normalizeIndianMobile, PHONE_ERROR } from "./phone";
-import { isTripType, TRIP_TYPE_LABEL, udaipurDetailLines, udaipurDetailsCsv, type DetailsJson, type TripType } from "./udaipur-getaway";
+import { isTripType, TRIP_TYPE_LABEL, udaipurDetailLines, type DetailLine, type DetailsJson, type TripType } from "./udaipur-getaway";
 
 export const TRAVEL_SERVICES = ["train", "flight", "bus", "hotel", "holiday"] as const;
 export type TravelService = (typeof TRAVEL_SERVICES)[number];
@@ -61,10 +61,38 @@ export function isRealDate(v: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
 
-/** The two city boxes a service uses: a hotel has one city only (saved as "to"), everything else has from + to. */
-export const usesTwoCities = (service: TravelService) => service !== "hotel";
+/** Flights, trains and buses are from + to. A hotel has one city only (saved as "to"); a holiday has a destination (and, if the visitor says, a starting city). */
+export const needsFromCity = (service: TravelService) => service === "flight" || service === "train" || service === "bus";
+
+/**
+ * The table wants a from city for everything but a hotel (travel_enquiries_cities_chk), and a holiday search has only a destination:
+ * when the visitor did not say where they start, this is saved instead (the staff screens show "Holiday in Goa").
+ */
+export const NO_FROM_CITY = "Not given";
 
 const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
+
+const shortText = (max: number) => z.string().transform(collapse).pipe(z.string().max(max, "Too long")).optional();
+
+/**
+ * The extra answers of the new search card, saved in travel_enquiries.details (jsonb). Only these keys are kept (anything else a
+ * browser or a bot sends is dropped), each one short, so the 4000-byte limit of the column can never be reached.
+ */
+export const TRIP_WAYS = ["one-way", "round-trip"] as const;
+export const travelDetailsSchema = z.object({
+  trip_way: z.enum(TRIP_WAYS).optional(),
+  infants: z.number().int().min(0).max(9).optional(),
+  rooms: z.number().int().min(1).max(9).optional(),
+  special_fare: shortText(40),
+  quota: shortText(40),
+  preference: shortText(40),
+  budget: shortText(40),
+  month: shortText(20),
+  trip_for: shortText(40),
+  from_code: shortText(8),
+  to_code: shortText(8),
+});
+export type TravelDetails = z.infer<typeof travelDetailsSchema>;
 
 /**
  * One schema for the browser form and the server. `today` is passed in so tests (and the form at midnight) are exact;
@@ -81,13 +109,15 @@ export function travelEnquirySchema(today: string = todayInIndia()) {
       service: z.enum(TRAVEL_SERVICES, { message: "Please choose a service" }),
       fromCity: z.string().transform(collapse).pipe(z.string().max(80, "City name is too long")).default(""),
       toCity: z.string().transform(collapse).pipe(z.string().max(80, "City name is too long")).default(""),
-      travelDate: z.string().refine(isRealDate, "Please choose the travel date"),
+      // Only a holiday may have no date at all (the visitor picks a month, or "flexible"): see superRefine.
+      travelDate: z.string().default(""),
       returnDate: z.string().default("").refine((v) => v === "" || isRealDate(v), "Please choose a valid return date"),
       adults: z.coerce.number({ message: "Adults: 1 to 20" }).int("Adults: 1 to 20").min(1, "Adults: 1 to 20").max(20, "Adults: 1 to 20"),
       children: z.coerce.number({ message: "Children: 0 to 10" }).int("Children: 0 to 10").min(0, "Children: 0 to 10").max(10, "Children: 0 to 10"),
       travelClass: z.string().transform(collapse).pipe(z.string().max(40, "Too long (40 letters at most)")).default(""),
       notes: z.string().trim().max(500, "Notes can be 500 letters at most").default(""),
       // The holiday package the enquiry is about (the "Enquire now" button of a package page). Empty = none. The server checks it.
+      details: travelDetailsSchema.default({}),
       packageId: z.string().default("").refine((v) => v === "" || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v), "Invalid package"),
       // A hidden box real visitors never see: a bot that fills every field fills this one too.
       website: z.string().max(200).default(""),
@@ -97,15 +127,32 @@ export function travelEnquirySchema(today: string = todayInIndia()) {
         if (v[path].length < 2) ctx.addIssue({ code: "custom", path: [path], message });
       };
       if (v.service === "hotel") need("toCity", "Please enter the hotel city");
+      else if (v.service === "holiday") need("toCity", "Please enter the holiday destination");
       else {
         need("fromCity", "Please enter the city you travel from");
         need("toCity", "Please enter the city you travel to");
+        if (v.fromCity.length >= 2 && v.fromCity.toLowerCase() === v.toCity.toLowerCase()) {
+          ctx.addIssue({ code: "custom", path: ["toCity"], message: "From and To cannot be the same city" });
+        }
+      }
+      const dateOptional = v.service === "holiday" && v.travelDate === "";
+      if (!dateOptional && !isRealDate(v.travelDate)) {
+        ctx.addIssue({ code: "custom", path: ["travelDate"], message: "Please choose the travel date" });
       }
       if (isRealDate(v.travelDate) && v.travelDate < today) {
         ctx.addIssue({ code: "custom", path: ["travelDate"], message: "The travel date cannot be in the past" });
       }
       if (v.returnDate && isRealDate(v.returnDate) && isRealDate(v.travelDate) && v.returnDate < v.travelDate) {
         ctx.addIssue({ code: "custom", path: ["returnDate"], message: "The return date cannot be before the travel date" });
+      }
+      if (v.service === "hotel" && v.returnDate && isRealDate(v.returnDate) && isRealDate(v.travelDate) && v.returnDate <= v.travelDate) {
+        ctx.addIssue({ code: "custom", path: ["returnDate"], message: "Check-out must be after check-in" });
+      }
+      if (v.service === "flight" && v.details.trip_way === "round-trip" && !v.returnDate) {
+        ctx.addIssue({ code: "custom", path: ["returnDate"], message: "Please choose the return date" });
+      }
+      if (v.details.infants !== undefined && v.details.infants > v.adults) {
+        ctx.addIssue({ code: "custom", path: ["adults"], message: "Infants cannot be more than adults" });
       }
     });
 }
@@ -145,15 +192,28 @@ export function toDbRow(d: TravelEnquiryParsed, refCode: string, userId: string 
     name: d.name,
     mobile: d.mobile,
     service: d.service,
-    from_city: usesTwoCities(d.service) ? d.fromCity : null,
+    from_city: d.service === "hotel" ? null : d.fromCity || (d.service === "holiday" ? NO_FROM_CITY : d.fromCity),
     to_city: d.toCity,
-    travel_date: d.travelDate,
+    travel_date: d.travelDate || null,
     return_date: d.returnDate || null,
     adults: d.adults,
     children: d.children,
     travel_class: d.travelClass || null,
     notes: d.notes || null,
+    // The extra answers (trip way, infants, quota, ...). Only sent when there are some, so the row is the same as before for a plain enquiry.
+    ...(compactDetails(d.details) ? { details: compactDetails(d.details) } : {}),
   };
+}
+
+/** The details without empty answers, or null when nothing is left. */
+export function compactDetails(d: TravelDetails | DetailsJson | null | undefined): DetailsJson | null {
+  if (!d) return null;
+  const out: DetailsJson = {};
+  for (const [k, v] of Object.entries(d)) {
+    if (v === undefined || v === "" || v === null) continue;
+    out[k] = v as string | number | boolean;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /** "TRV-4821". Four digits first; a longer one on a retry after a clash (the column is unique). */
@@ -180,6 +240,8 @@ export type TravelSummary = {
   children: number;
   travelClass: string | null;
   notes: string | null;
+  /** The extra answers of the search card (trip way, infants, quota, ...), when there are some. */
+  details?: DetailsJson | null;
 };
 
 export type TravelEnquiryRow = TravelSummary & {
@@ -192,7 +254,6 @@ export type TravelEnquiryRow = TravelSummary & {
   packageTitle?: string | null;
   /** Udaipur Getaway only (needs supabase/pending/udaipur-getaway/): which kind of trip, and the extra answers of the form. */
   tripType?: TripType | null;
-  details?: DetailsJson | null;
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -206,6 +267,7 @@ export function prettyDate(v: string | null | undefined): string {
 /** "Ahmedabad → Mumbai", or "Hotel in Goa". */
 export function routeText(s: Pick<TravelSummary, "service" | "fromCity" | "toCity">): string {
   if (s.service === "hotel") return `Hotel in ${s.toCity ?? "-"}`;
+  if (s.service === "holiday" && (!s.fromCity || s.fromCity === NO_FROM_CITY)) return `Holiday in ${s.toCity ?? "-"}`;
   return `${s.fromCity ?? "-"} → ${s.toCity ?? "-"}`;
 }
 
@@ -222,13 +284,55 @@ export function datesText(s: Pick<TravelSummary, "service" | "travelDate" | "ret
   return s.service === "hotel" ? `${out} to ${prettyDate(s.returnDate)}` : `${out} → ${prettyDate(s.returnDate)}`;
 }
 
+// ---- The extra answers of the search card (details jsonb), as clean "Label: value" lines ----------------------------------------------
+
+const DETAIL_VALUE: Record<string, (v: unknown) => string> = {
+  trip_way: (v) => (v === "round-trip" ? "Round-trip" : v === "one-way" ? "One-way" : String(v)),
+};
+const EXTRA_DETAIL_LABELS: readonly (readonly [string, string])[] = [
+  ["trip_way", "Trip"],
+  ["infants", "Infants"],
+  ["special_fare", "Special fare"],
+  ["quota", "Quota"],
+  ["rooms", "Rooms"],
+  ["preference", "Preference"],
+  ["budget", "Budget"],
+  ["month", "Month"],
+  ["trip_for", "Trip for"],
+];
+
+/** The saved details of a normal (non-Udaipur) enquiry as a list: "Trip: Round-trip", "Infants: 1", "Quota: Tatkal" ... Empty answers are left out. */
+export function extraDetailLines(details: Record<string, unknown> | null | undefined): DetailLine[] {
+  if (!details) return [];
+  const lines: DetailLine[] = [];
+  for (const [key, label] of EXTRA_DETAIL_LABELS) {
+    const v = details[key];
+    if (v === null || v === undefined || v === "" || (key === "infants" && v === 0)) continue;
+    lines.push({ label, value: (DETAIL_VALUE[key] ?? String)(v) });
+  }
+  const from = details.from_code;
+  const to = details.to_code;
+  if (typeof from === "string" && from && typeof to === "string" && to) lines.push({ label: "Codes", value: `${from} → ${to}` });
+  return lines;
+}
+
+/** The details list of any enquiry: the Udaipur answers for an Udaipur request, the search-card answers for every other. */
+export const enquiryDetailLines = (r: { tripType?: TripType | null; details?: Record<string, unknown> | null }): DetailLine[] =>
+  r.tripType ? udaipurDetailLines(r.tripType, r.details) : extraDetailLines(r.details);
+
+export const enquiryDetailsCsv = (r: { tripType?: TripType | null; details?: Record<string, unknown> | null }): string =>
+  enquiryDetailLines(r).map((l) => `${l.label}: ${l.value}`).join("; ");
+
 function detailLines(s: TravelSummary): string[] {
+  const extra = extraDetailLines(s.details);
+  const hasMonth = extra.some((l) => l.label === "Month");
   return [
     `Service: ${SERVICE_LABEL[s.service].en}`,
     s.service === "hotel" ? `Hotel city: ${s.toCity ?? "-"}` : `Route: ${routeText(s)}`,
-    s.travelDate ? `${s.service === "hotel" ? "Check-in / out" : "Date"}: ${datesText(s)}` : "Date: to be fixed",
+    ...(s.travelDate ? [`${s.service === "hotel" ? "Check-in / out" : "Date"}: ${datesText(s)}`] : hasMonth ? [] : ["Date: to be fixed"]),
     `Passengers: ${paxText(s.adults, s.children)}`,
     ...(s.travelClass ? [`Class: ${s.travelClass}`] : []),
+    ...extra.map((l) => `${l.label}: ${l.value}`),
     ...(s.notes ? [`Notes: ${s.notes}`] : []),
     `Name: ${s.name}`,
     `Mobile: ${s.mobile}`,
@@ -264,7 +368,8 @@ export function copyDetailsText(r: TravelEnquiryRow): string {
     `Received: ${new Date(r.createdAt).toISOString().slice(0, 16).replace("T", " ")} UTC`,
     ...(r.packageTitle ? [`Package: ${r.packageTitle}`] : []),
     ...(r.tripType ? [`Trip: Udaipur Getaway (${TRIP_TYPE_LABEL[r.tripType].en})`, ...udaipurDetailLines(r.tripType, r.details).map((l) => `${l.label}: ${l.value}`)] : []),
-    ...detailLines(r),
+    // A normal enquiry: its search-card answers come with detailLines below.
+    ...detailLines(r.tripType ? { ...r, details: null } : r),
     `Status: ${STATUS_LABEL[r.status]}`,
     ...(r.adminNotes ? [`Admin notes: ${r.adminNotes}`] : []),
   ].join("\n");
@@ -306,7 +411,7 @@ export function buildTravelCsv(rows: readonly TravelEnquiryRow[]): string {
       r.adminNotes,
       r.packageTitle ?? null,
       r.tripType ? TRIP_TYPE_LABEL[r.tripType].en : null,
-      udaipurDetailsCsv(r.tripType ?? null, r.details) || null,
+      enquiryDetailsCsv(r) || null,
     ]
       .map(csvCell)
       .join(","),

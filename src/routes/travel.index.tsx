@@ -1,10 +1,9 @@
+import { useCallback, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ClipboardList, MessageCircle, PhoneCall, Ticket } from "lucide-react";
-import { PackagesSection } from "@/components/travel/PackagesSection";
-import { UdaipurGetawayCard } from "@/components/travel/UdaipurGetawayCard";
-import { TravelEnquiryForm } from "@/components/travel/TravelEnquiryForm";
+import { ClipboardList, PhoneCall, Ticket } from "lucide-react";
 import { ServiceIcon } from "@/components/travel/ServiceIcon";
-import { siteWhatsappHref } from "@/lib/contact";
+import { TravelSearchCard, type TravelCommand } from "@/components/travel/TravelSearchCard";
+import { CallBanner, OffersSection, PopularRoutes, WhySection, type CommandInput } from "@/components/travel/TravelSections";
 import { BASE_URL, breadcrumbLd, canonical, ldScript } from "@/lib/seo";
 import { SERVICE_LABEL, TRAVEL_SERVICES, chatNowText, isTravelService, type TravelService } from "@/lib/travel";
 import { getLivePackage, listLivePackages } from "@/lib/travel-packages.functions";
@@ -42,7 +41,14 @@ export const Route = createFileRoute("/travel/")({
       { name: "twitter:description", content: DESCRIPTION },
     ],
     // One canonical address, whatever ?service= says.
-    links: [{ rel: "canonical", href: canonical("/travel") }],
+    links: [
+      { rel: "canonical", href: canonical("/travel") },
+      // This page only: Poppins (and Noto Sans Gujarati for the Gujarati words). Fonts are already preconnected in the root.
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Noto+Sans+Gujarati:wght@400;600;700&display=swap",
+      },
+    ],
     scripts: [
       ldScript(
         breadcrumbLd([
@@ -71,54 +77,61 @@ const STEPS = [
 ];
 
 function TravelPage() {
-  const { service } = Route.useSearch();
+  const search = Route.useSearch();
+  // The router can hand over the address' ?service= as it was typed, so it is checked again here: anything else is ignored.
+  const service = isTravelService(search.service) || (search.service === "udaipur" && isUdaipurLive()) ? search.service : undefined;
   const { packages, selected } = Route.useLoaderData();
+  // "Popular routes", "Book now" and "Plan a group trip" ask the search card to open a tab (and fill it in). Each request has a new number,
+  // so asking for the same tab twice still works.
+  const [command, setCommand] = useState<TravelCommand | null>(null);
+  const counter = useRef(0);
+  const send = useCallback((c: CommandInput) => setCommand({ id: ++counter.current, ...c }), []);
+
   return (
-    <div className="bg-muted/30 pb-10">
-      <section className="bg-gradient-to-br from-[#ff6a00] to-[#ff8a3d] px-4 pb-16 pt-8 text-white sm:pb-20 sm:pt-12">
-        <div className="mx-auto max-w-2xl text-center">
-          <h1 className="text-2xl font-extrabold leading-tight sm:text-4xl">Travel Booking - હવે Kutchi Hub પર!</h1>
-          <p className="mt-2 text-base font-semibold text-white/95 sm:text-lg">Train • Flight • Bus • Hotel • Holiday Package</p>
-          <a
-            data-travel-chat
-            href={siteWhatsappHref(service === "udaipur" ? `Hi Kutchi Hub, I want to book the ${UDAIPUR_TRIP.title}. Please help me.` : chatNowText(service ?? null))}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#128c4a] shadow-md transition-colors hover:bg-white/90"
-          >
-            <MessageCircle className="h-5 w-5 text-[#25D366]" aria-hidden /> Prefer WhatsApp? Chat now
-          </a>
+    <div className="travel-v2 bg-[#F4F6FA] pb-14 text-[#0B3A6E]">
+      <section className="relative bg-gradient-to-br from-[#0B3A6E] to-[#134C8C] px-4 pb-28 pt-8 text-white sm:pb-32 sm:pt-12">
+        <div className="mx-auto max-w-[1200px]">
+          <h1 className="max-w-3xl text-[28px] font-bold leading-[1.25] sm:text-4xl lg:text-[42px]">
+            Book Flights, Trains, Bus &amp; Holidays <span className="text-[#FFB066]">— હવે Kutchi Hub પર!</span>
+          </h1>
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-white/85 sm:text-lg">
+            One enquiry, best options. Our team calls you back with the best price — no payment on the website.
+          </p>
         </div>
+        {/* The band fades into the page colour underneath. */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-b from-transparent to-[#F4F6FA]" />
       </section>
 
-      <div className="mx-auto -mt-10 max-w-2xl px-3 sm:-mt-12 sm:px-4">
-        <UdaipurGetawayCard />
+      <div className="relative z-10 mx-auto -mt-[4.5rem] max-w-[1200px] px-3 sm:-mt-24 sm:px-4">
+        <TravelSearchCard service={selected ? "holiday" : (service ?? null)} command={command} packagePrefill={selected} />
+      </div>
 
-        <PackagesSection packages={packages} />
+      <OffersSection packages={packages} onCommand={send} />
+      <PopularRoutes onCommand={send} />
+      <WhySection />
+      <CallBanner whatsappText={service === "udaipur" && isUdaipurLive() ? `Hi Kutchi Hub, I want to book the ${UDAIPUR_TRIP.title}. Please help me.` : chatNowText(service && service !== "udaipur" ? service : null)} />
 
-        <div id="travel-form" className="scroll-mt-20 rounded-2xl border border-border bg-background p-4 shadow-lg sm:p-6">
-          <TravelEnquiryForm initialService={selected ? "holiday" : (service ?? null)} packagePrefill={selected} />
-        </div>
-
-        <section aria-labelledby="travel-how" className="mt-8">
-          <h2 id="travel-how" className="text-lg font-extrabold text-foreground">How it works</h2>
-          <ol className="mt-3 grid gap-3 sm:grid-cols-3">
+      <div className="mx-auto max-w-[1200px] px-4">
+        <section aria-labelledby="travel-how" className="mt-10">
+          <h2 id="travel-how" className="text-xl font-bold text-[#0B3A6E] sm:text-2xl">How it works</h2>
+          <span aria-hidden className="mt-1.5 block h-[3px] w-11 rounded-full bg-[#F07A12]" />
+          <ol className="mt-4 grid gap-3 sm:grid-cols-3 sm:gap-4">
             {STEPS.map(({ Icon, title, gu, text }, i) => (
-              <li key={title} className="rounded-2xl border border-border bg-background p-4">
+              <li key={title} className="rounded-[18px] border border-[#DCE2EC] bg-white p-5 shadow-[0_4px_16px_rgba(11,58,110,0.06)]">
                 <div className="flex items-center gap-2">
-                  <span className="grid h-9 w-9 place-items-center rounded-full bg-[#fff4ea] text-[#ff6a00]"><Icon className="h-5 w-5" aria-hidden /></span>
-                  <span className="text-xs font-bold text-muted-foreground">Step {i + 1}</span>
+                  <span className="grid h-10 w-10 place-items-center rounded-full bg-[#FFF1E3] text-[#F07A12]"><Icon className="h-5 w-5" aria-hidden /></span>
+                  <span className="text-xs font-bold text-[#5A6578]">Step {i + 1}</span>
                 </div>
-                <h3 className="mt-2 text-sm font-bold text-foreground">{title} <span className="font-normal text-muted-foreground">/ {gu}</span></h3>
-                <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+                <h3 className="mt-2 text-sm font-bold text-[#0B3A6E]">{title} <span className="font-normal text-[#5A6578]">/ {gu}</span></h3>
+                <p className="mt-1 text-sm text-[#5A6578]">{text}</p>
               </li>
             ))}
           </ol>
         </section>
 
-        <section aria-labelledby="travel-about" className="mt-8 rounded-2xl border border-border bg-background p-4 sm:p-5">
-          <h2 id="travel-about" className="text-base font-extrabold text-foreground">Train, flight, bus, hotel and holiday booking by Kutchi Hub</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+        <section aria-labelledby="travel-about" className="mt-10 rounded-[18px] border border-[#DCE2EC] bg-white p-5 sm:p-6">
+          <h2 id="travel-about" className="text-base font-bold text-[#0B3A6E]">Train, flight, bus, hotel and holiday booking by Kutchi Hub</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#5A6578]">
             Kutchi Hub is the business directory of the Kutch Kadva Patidar Samaj. Now our own team also books your travel: train tickets, flight tickets, bus
             tickets, hotels and holiday packages. You do not need to search many apps. Send one enquiry, we check the options, tell you the price on a call and
             book it for you. There is no payment on this website.
@@ -126,7 +139,7 @@ function TravelPage() {
           <ul className="mt-3 flex flex-wrap gap-2">
             {TRAVEL_SERVICES.map((s) => (
               <li key={s}>
-                <Link to="/travel" search={{ service: s }} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:border-[#ff6a00] hover:text-[#ff6a00]">
+                <Link to="/travel" search={{ service: s }} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#DCE2EC] px-3.5 text-xs font-semibold text-[#0B3A6E] hover:border-[#F07A12] hover:text-[#B35207]">
                   <ServiceIcon service={s} className="h-4 w-4" /> {SERVICE_LABEL[s].en} booking
                 </Link>
               </li>

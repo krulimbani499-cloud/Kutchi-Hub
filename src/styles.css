@@ -460,3 +460,8 @@ html[data-native-ios] [data-lightbox-prev] {
 @media (prefers-reduced-motion: reduce) {
   .diwali-flame { animation: none !important; }
 }
+
+/* /travel: Poppins for the page (loaded by that route only); Gujarati words fall back to Noto Sans Gujarati. */
+.travel-v2 {
+  font-family: "Poppins", "Noto Sans Gujarati", var(--font-sans);
+}

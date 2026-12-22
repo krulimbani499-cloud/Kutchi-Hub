@@ -152,7 +152,7 @@ export function UdaipurGetawayForm() {
   return (
     <form data-udaipur-form onSubmit={submit} noValidate className="space-y-5">
       <div className="rounded-xl bg-[#fff4ea] p-3 text-sm">
-        <p className="font-extrabold text-foreground">🔥 {UDAIPUR_TRIP.title} <span className="font-semibold text-muted-foreground">· {UDAIPUR_TRIP.nights} Nights / {UDAIPUR_TRIP.days} Days · Ex {UDAIPUR_TRIP.fromCity}</span></p>
+        <p className="font-extrabold text-foreground">{UDAIPUR_TRIP.title} <span className="font-semibold text-muted-foreground">· {UDAIPUR_TRIP.nights} Nights / {UDAIPUR_TRIP.days} Days · Ex {UDAIPUR_TRIP.fromCity}</span></p>
         {!ios && (
           <p data-ios-hide data-udaipur-price className="mt-0.5 font-extrabold text-[#c24e00]">
             {udaipurPriceLine()}
@@ -299,10 +299,14 @@ export function UdaipurGetawayForm() {
             </div>
           )}
 
-          <Button type="submit" disabled={sending} size="lg" className="h-12 w-full rounded-full bg-[#ff6a00] text-base font-bold text-white hover:bg-[#e65a00]">
-            {sending ? <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden /> : <Send className="mr-2 h-5 w-5" aria-hidden />}
-            {sending ? "Sending…" : "Request my seat / સીટ માટે મોકલો"}
-          </Button>
+          <button
+            type="submit"
+            disabled={sending}
+            className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#D9650C] px-10 text-[18px] font-bold uppercase text-white shadow-[0_8px_20px_rgba(217,101,12,0.4)] transition-colors hover:bg-[#C4590A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#F07A12]/40 disabled:cursor-not-allowed disabled:opacity-70 lg:w-auto"
+          >
+            {sending ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Send className="h-5 w-5" aria-hidden />}
+            {sending ? "Sending…" : "Book my seat"}
+          </button>
           <p className="text-center text-xs text-muted-foreground">No payment on this website. Our team calls you back to confirm.</p>
         </>
       )}

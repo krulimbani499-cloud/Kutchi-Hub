@@ -15,7 +15,7 @@ export function PackageCard({ p }: { p: TravelPackage }) {
       to="/travel/package/$slug"
       params={{ slug: p.slug }}
       data-package-card
-      className="group block h-full overflow-hidden rounded-2xl border border-border bg-background shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6a00]/60"
+      className="group block h-full overflow-hidden rounded-[18px] border border-[#DCE2EC] bg-white shadow-[0_4px_16px_rgba(11,58,110,0.08)] transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6a00]/60"
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
         {p.coverImageUrl ? (
@@ -33,7 +33,7 @@ export function PackageCard({ p }: { p: TravelPackage }) {
         </p>
         <p className="text-sm font-medium text-foreground">{durationText(p.durationNights, p.durationDays)}</p>
         {!ios && (
-          <p data-ios-hide data-package-price className="text-sm font-extrabold text-[#c24e00]">
+          <p data-ios-hide data-package-price className="text-sm font-extrabold text-[#B35207]">
             {priceText(p.priceFrom)}
           </p>
         )}

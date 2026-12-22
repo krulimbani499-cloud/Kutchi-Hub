@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { ServiceIcon } from "@/components/travel/ServiceIcon";
 import { telHref, whatsappHref } from "@/lib/phone";
-import { TRIP_TYPE_LABEL, TRIP_TYPES, udaipurDetailLines, type TripType } from "@/lib/udaipur-getaway";
+import { TRIP_TYPE_LABEL, TRIP_TYPES, type TripType } from "@/lib/udaipur-getaway";
 import {
   SERVICE_LABEL,
   STATUS_LABEL,
@@ -16,6 +16,7 @@ import {
   adminReplyText,
   copyDetailsText,
   datesText,
+  enquiryDetailLines,
   paxText,
   routeText,
   timeAgo,
@@ -69,6 +70,8 @@ export function TravelEnquiryCard({
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save"),
   });
 
+  // The Udaipur answers, or (every other enquiry) the answers of the search card: trip way, infants, quota, preference, budget, month ...
+  const details = enquiryDetailLines(r);
   const wa = whatsappHref(r.mobile, adminReplyText(r));
   const notesChanged = notes.trim() !== (r.adminNotes ?? "");
 
@@ -107,9 +110,9 @@ export function TravelEnquiryCard({
             {datesText(r)} · {paxText(r.adults, r.children)}
             {r.travelClass ? ` · ${r.travelClass}` : ""}
           </p>
-          {r.tripType && (
+          {details.length > 0 && (
             <dl data-enquiry-details className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-border/60 pt-2 text-sm">
-              {udaipurDetailLines(r.tripType, r.details).map((l) => (
+              {details.map((l) => (
                 <div key={l.label} className="contents">
                   <dt className="text-muted-foreground">{l.label}</dt>
                   <dd className="min-w-0 break-words font-medium text-foreground">{l.value}</dd>
