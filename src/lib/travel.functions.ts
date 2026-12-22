@@ -72,15 +72,13 @@ export const submitTravelEnquiry = createServerFn({ method: "POST" })
     // An older database is never a reason to refuse: take away what it does not know yet and send the row again.
     //   package_id  (supabase/pending/travel-packages/03 not run)      -> without the link
     //   details     (supabase/pending/udaipur-getaway/ not run)        -> without the extra answers
-    //   travel_date NOT NULL (same SQL; a holiday has no fixed date)   -> today's date as a placeholder
-    const compat = { withDetails: true, datePlaceholder: false };
+    const compat = { withDetails: true };
     let refAttempt = 0;
     let lastError: DbError = null;
     for (let attempt = 0; attempt < 8; attempt++) {
       const ref = makeRefCode(refAttempt);
       const row: Record<string, unknown> = { ...toDbRow({ ...data, mobile }, ref, user?.userId ?? null, packageId) };
       if (!compat.withDetails) delete row.details;
-      if (compat.datePlaceholder && !row.travel_date) row.travel_date = todayInIndia();
       // Not .select(): visitors may not read rows back (and the insert asks for no answer body).
       const { error } = await supabase.from("travel_enquiries").insert(row);
       if (!error) return { ok: true, ref };
@@ -94,7 +92,6 @@ export const submitTravelEnquiry = createServerFn({ method: "POST" })
       }
       if (packageId && /package_id/.test(message)) packageId = null;
       else if (compat.withDetails && row.details !== undefined && /details/.test(message) && error.code !== "23514") compat.withDetails = false;
-      else if (!compat.datePlaceholder && error.code === "23502" && /travel_date/.test(message)) compat.datePlaceholder = true;
       else break;
     }
     // Table missing (SQL not run yet) or any other refusal: the visitor is sent to WhatsApp / call instead of a database error.

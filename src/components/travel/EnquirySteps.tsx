@@ -14,7 +14,7 @@ import { ServiceIcon } from "@/components/travel/ServiceIcon";
 export type PackagePrefill = { id: string; title: string; destination: string };
 
 export const CTA_CLASS =
-  "inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#D9650C] px-10 text-[18px] font-bold text-white shadow-[0_8px_20px_rgba(217,101,12,0.4)] transition-colors hover:bg-[#C4590A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#F07A12]/40 disabled:cursor-not-allowed disabled:opacity-70 lg:w-auto";
+  "inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#C2570A] px-10 text-[20px] font-bold text-white shadow-[0_8px_20px_rgba(194,87,10,0.4)] transition-colors hover:bg-[#A94A08] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#F07A12]/40 disabled:cursor-not-allowed disabled:opacity-70 lg:w-auto";
 
 const INPUT =
   "h-12 w-full min-w-0 rounded-xl border border-[#DCE2EC] bg-white px-3.5 text-base text-[#0B3A6E] placeholder:text-[#5A6578]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F07A12]/60 aria-[invalid=true]:border-[#B42318]";

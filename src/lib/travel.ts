@@ -64,12 +64,6 @@ export function isRealDate(v: string): boolean {
 /** Flights, trains and buses are from + to. A hotel has one city only (saved as "to"); a holiday has a destination (and, if the visitor says, a starting city). */
 export const needsFromCity = (service: TravelService) => service === "flight" || service === "train" || service === "bus";
 
-/**
- * The table wants a from city for everything but a hotel (travel_enquiries_cities_chk), and a holiday search has only a destination:
- * when the visitor did not say where they start, this is saved instead (the staff screens show "Holiday in Goa").
- */
-export const NO_FROM_CITY = "Not given";
-
 const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
 
 const shortText = (max: number) => z.string().transform(collapse).pipe(z.string().max(max, "Too long")).optional();
@@ -192,7 +186,8 @@ export function toDbRow(d: TravelEnquiryParsed, refCode: string, userId: string 
     name: d.name,
     mobile: d.mobile,
     service: d.service,
-    from_city: d.service === "hotel" ? null : d.fromCity || (d.service === "holiday" ? NO_FROM_CITY : d.fromCity),
+    // A hotel has no from city, and a holiday only has one when the visitor said where they start (the database allows NULL for both).
+    from_city: d.service === "hotel" ? null : d.fromCity || null,
     to_city: d.toCity,
     travel_date: d.travelDate || null,
     return_date: d.returnDate || null,
@@ -267,7 +262,7 @@ export function prettyDate(v: string | null | undefined): string {
 /** "Ahmedabad → Mumbai", or "Hotel in Goa". */
 export function routeText(s: Pick<TravelSummary, "service" | "fromCity" | "toCity">): string {
   if (s.service === "hotel") return `Hotel in ${s.toCity ?? "-"}`;
-  if (s.service === "holiday" && (!s.fromCity || s.fromCity === NO_FROM_CITY)) return `Holiday in ${s.toCity ?? "-"}`;
+  if (s.service === "holiday" && !s.fromCity) return `Holiday in ${s.toCity ?? "-"}`;
   return `${s.fromCity ?? "-"} → ${s.toCity ?? "-"}`;
 }
 

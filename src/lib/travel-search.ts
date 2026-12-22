@@ -3,7 +3,7 @@
 // mobile of step 2 into the SAME input the server checks again (lib/travel.ts), and `summaryParts` writes the "AMD → BOM · 24 Dec · 2 Adults"
 // line. Everything extra goes into travel_enquiries.details (a JSON column), so no new database column is needed.
 import { todayInIndia } from "./india-date";
-import { NO_FROM_CITY, type TravelEnquiryInput, type TravelService } from "./travel";
+import { type TravelEnquiryInput, type TravelService } from "./travel";
 import { cityCode, findCity, type CityMode, type CityOption } from "./travel-cities";
 
 export type SearchTab = TravelService | "udaipur";
@@ -303,7 +303,7 @@ export function buildEnquiryInput(tab: TravelService, s: SearchState, x: Enquiry
   // Holidays: no fixed date, a month (or "Flexible"). A starting city is optional (asked on step 2).
   return {
     ...common,
-    fromCity: x.fromText.trim() || NO_FROM_CITY,
+    fromCity: x.fromText.trim(),
     toCity: s.to?.name ?? "",
     travelDate: "",
     returnDate: "",
