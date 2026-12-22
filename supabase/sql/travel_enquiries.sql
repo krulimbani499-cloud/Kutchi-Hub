@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS public.travel_enquiries (
   name          text        NOT NULL,
   mobile        text        NOT NULL,                              -- bare 10 digits
   service       text        NOT NULL,
-  from_city     text,                                              -- null for a hotel
+  from_city     text,                                              -- null for a hotel (or a holiday with no starting city)
   to_city       text        NOT NULL,                              -- for a hotel: the hotel city
   travel_date   date        NOT NULL,                              -- hotel: check-in
   return_date   date,                                              -- hotel: check-out
@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS public.travel_enquiries (
   CONSTRAINT travel_enquiries_service_chk    CHECK (service IN ('train', 'flight', 'bus', 'hotel', 'holiday')),
   CONSTRAINT travel_enquiries_from_len       CHECK (from_city IS NULL OR char_length(btrim(from_city)) BETWEEN 2 AND 80),
   CONSTRAINT travel_enquiries_to_len         CHECK (char_length(btrim(to_city)) BETWEEN 2 AND 80),
-  CONSTRAINT travel_enquiries_cities_chk     CHECK (service = 'hotel' OR from_city IS NOT NULL),   -- everything but a hotel needs a from city
+  CONSTRAINT travel_enquiries_cities_chk     CHECK (service IN ('hotel','holiday') OR from_city IS NOT NULL),   -- flight / train / bus need a from city; a hotel or holiday may leave it NULL
   CONSTRAINT travel_enquiries_return_chk     CHECK (return_date IS NULL OR return_date >= travel_date),
   CONSTRAINT travel_enquiries_adults_range   CHECK (adults BETWEEN 1 AND 20),
   CONSTRAINT travel_enquiries_children_range CHECK (children BETWEEN 0 AND 10),
@@ -57,6 +57,11 @@ CREATE TABLE IF NOT EXISTS public.travel_enquiries (
   CONSTRAINT travel_enquiries_status_chk     CHECK (status IN ('new', 'contacted', 'quoted', 'booked', 'cancelled')),
   CONSTRAINT travel_enquiries_admin_notes_len CHECK (admin_notes IS NULL OR char_length(admin_notes) <= 2000)
 );
+
+-- A table made by an earlier run keeps its old rule, so the cities rule is replaced here too (a holiday may have no from city).
+ALTER TABLE public.travel_enquiries DROP CONSTRAINT IF EXISTS travel_enquiries_cities_chk;
+ALTER TABLE public.travel_enquiries ADD CONSTRAINT travel_enquiries_cities_chk
+  CHECK (service IN ('hotel','holiday') OR from_city IS NOT NULL);
 
 COMMENT ON TABLE public.travel_enquiries IS
   'Travel booking enquiries from kutchihub.com/travel. The team books by hand and calls the customer back. No payments.';
