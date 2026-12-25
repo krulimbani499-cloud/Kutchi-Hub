@@ -13,7 +13,7 @@ import {
 // page is not loaded around it).
 export const Route = createFileRoute("/category/$slug_/$city")({
   beforeLoad: ({ params, location }) => redirectToCanonicalCombo({ city: params.city, category: params.slug, pathname: location.pathname }),
-  loader: ({ context, params }) => loadCityCategory(context.queryClient, params.city, params.slug),
+  loader: ({ context, params, location }) => loadCityCategory(context.queryClient, params.city, params.slug, location.searchStr),
   head: ({ loaderData }) => cityCategoryHead(loaderData),
   pendingComponent: ListingPageSkeleton,
   component: Page,

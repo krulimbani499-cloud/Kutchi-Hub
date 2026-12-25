@@ -8,7 +8,7 @@ import { FilterBar, type FilterDraft } from "@/components/search/FilterBar";
 import { ResultCard, ResultCardSkeleton } from "@/components/search/ResultCard";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { roundPos, useVisitorPosition } from "@/hooks/useVisitorPosition";
-import { getCategories, searchAllBusinesses } from "@/lib/businesses.functions";
+import { getBrowsableCategories, searchAllBusinesses } from "@/lib/businesses.functions";
 import { cleanSearchTerm, resultSummary, tierGroup, tierLabel } from "@/lib/all-business";
 import { sortCategoriesAZ } from "@/lib/category-sort";
 import { BASE_URL, breadcrumbLd, itemListLd, ldScript } from "@/lib/seo";
@@ -101,8 +101,8 @@ function AllBusinessPage() {
   const loaderData = Route.useLoaderData();
   const headerH = useHeaderHeight();
   const { data: categoriesData, isPending: categoriesPending } = useQuery({
-    queryKey: ["categories"],
-    queryFn: () => getCategories(),
+    queryKey: ["categories", "browsable"],
+    queryFn: () => getBrowsableCategories(),
     staleTime: 10 * 60_000,
   });
   const categories = useMemo(() => sortCategoriesAZ(categoriesData ?? []), [categoriesData]);

@@ -26,7 +26,7 @@ import { buildDirectory, type Directory, type DirectoryCategory, type DirectoryR
 import { citySlug, parseKeywords, pickCityName } from "./seo-landing";
 import { cleanSearchTerm, compareTop, matchedIn, matchesTerm, pickHasNames, visibleMatches, type ShowSwitches } from "./all-business";
 import { NEARBY_WIDE_RADIUS_KM, rankNearby } from "./nearby";
-import { MIN_CITY_INDEX, MIN_COMBO_INDEX } from "./seo-thresholds";
+import { MIN_CITY_INDEX, MIN_COMBO_INDEX, distinctPhotoCount, isThinBusiness } from "./seo-thresholds";
 import cityCentres from "@/data/city-coords.json";
 import { cityCentres as groupCentres, orderByNearestCity, pageOfSplit, type Point } from "./search-split";
 
@@ -1198,22 +1198,25 @@ function cachedCategoryCounts(supabase: ReturnType<typeof createServerSupabaseCl
 }
 
 /**
- * All Categories page: every category A-Z, each with its number of published businesses (the same count as Popular Categories,
- * for the selected city, or all cities when none). A category with none has no `businessCount` and goes after the others (A-Z too).
+ * All Categories page: every category that has at least one published business (in any city), A-Z, each with its number of
+ * published businesses (the same count as Popular Categories, for the selected city, or all cities when none). A category with none
+ * in the selected city has no `businessCount` and goes after the others (A-Z too). A category nobody is listed under at all is not
+ * shown: its page would be empty ("thin"), so visitors are not sent to it.
  */
 export const getCategoriesWithCounts = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ city: z.string().trim().max(80).optional() }).optional().parse(input) ?? {})
   .handler(async ({ data }) => {
     const supabase = createServerSupabaseClient();
-    const [{ data: categories }, counts] = await Promise.all([
+    const [{ data: categories }, counts, overall] = await Promise.all([
       cachedFor("home:categories", ms(MEMORY_TTL_S.categories), async () => {
         const res = await supabase.from("categories").select("*").order("display_order", { ascending: true });
         if (res.error) throw new Error(res.error.message);
         return res;
       }),
       cachedCategoryCounts(supabase, data?.city),
+      cachedCategoryCounts(supabase),
     ]);
-    const withCount = (categories ?? []).map((c) => {
+    const withCount = (categories ?? []).filter((c) => (overall.get(c.id) ?? 0) > 0).map((c) => {
       const n = counts.get(c.id) ?? 0;
       return n > 0 ? { ...c, businessCount: n } : { ...c };
     });
@@ -1221,6 +1224,19 @@ export const getCategoriesWithCounts = createServerFn({ method: "GET" })
     const none = withCount.filter((c) => !("businessCount" in c)).sort(compareCategoryName);
     return [...has, ...none] as Array<(typeof withCount)[number] & { businessCount?: number }>;
   });
+
+/**
+ * The categories visitors may pick in the search / all-business filters: only those with at least one published business (an empty
+ * category would lead to an empty page). The owner forms and the admin keep using getCategories (every category).
+ */
+export const getBrowsableCategories = createServerFn({ method: "GET" }).handler(async () =>
+  cachedFor("home:categories:browsable", ms(MEMORY_TTL_S.categories), async () => {
+    const supabase = createServerSupabaseClient();
+    const [{ data, error }, counts] = await Promise.all([supabase.from("categories").select("*").order("display_order", { ascending: true }), cachedCategoryCounts(supabase)]);
+    if (error) throw new Error(error.message);
+    return (data ?? []).filter((c) => (counts.get(c.id) ?? 0) > 0);
+  }),
+);
 
 /** Categories with at least one business, most businesses first, ties A–Z by name. */
 function rankByCount<T extends { id: string; name: string }>(categories: T[], counts: Map<string, number>) {
@@ -2792,18 +2808,45 @@ type ComboRow = {
   business_reviews: Array<{ rating: number }> | null;
 };
 
+/** Slugs of the published businesses whose page is thin (see isThinBusiness): noindex on the page, and not in the sitemap. */
+async function fetchThinBusinessSlugs(): Promise<Set<string>> {
+  const supabase = createServerSupabaseClient();
+  const rows: Array<{ id: string; slug: string; description: string | null; featured_image: string | null }> = [];
+  for (let from = 0; from < 50_000; from += 1000) {
+    const { data, error } = await supabase
+      .from("businesses")
+      .select("id, slug, description, featured_image")
+      .eq("status", "published")
+      .order("id", { ascending: true })
+      .range(from, from + 999);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+    if ((data?.length ?? 0) < 1000) break;
+  }
+  const photos = new Map<string, string[]>();
+  for (let from = 0; from < 100_000; from += 1000) {
+    const { data, error } = await supabase.from("business_photos").select("business_id, url").order("id", { ascending: true }).range(from, from + 999);
+    if (error) throw new Error(error.message);
+    for (const p of data ?? []) (photos.get(p.business_id) ?? photos.set(p.business_id, []).get(p.business_id)!).push(p.url);
+    if ((data?.length ?? 0) < 1000) break;
+  }
+  return new Set(rows.filter((b) => isThinBusiness({ description: b.description, photoCount: distinctPhotoCount(b.featured_image, photos.get(b.id) ?? []) })).map((b) => b.slug));
+}
+
 /**
  * For /sitemap.xml: only pages that are indexed (city and city x category pages need enough published businesses, see
- * seo-thresholds.ts), each with the date its content last changed.
+ * seo-thresholds.ts; a business page that is thin is left out too), each with the date its content last changed.
  */
 export const getSitemapData = createServerFn({ method: "GET" }).handler(async () =>
   // Reads every published business (a full table scan): kept for 10 minutes per server instance. Only crawlers read the sitemap.
   cachedFor("sitemap", ms(MEMORY_TTL_S.sitemap), async () => {
     const supabase = createServerSupabaseClient();
-    const [rows, { data: categoryRows }] = await Promise.all([fetchPublishedRows(), supabase.from("categories").select("id, name, slug")]);
+    const [rows, { data: categoryRows }, thin] = await Promise.all([fetchPublishedRows(), supabase.from("categories").select("id, name, slug"), fetchThinBusinessSlugs()]);
     const dir = buildDirectory(rows, (categoryRows ?? []) as DirectoryCategory[]);
     return {
-      businesses: rows.map((r) => ({ slug: r.slug, updated_at: r.updated_at })),
+      businesses: rows.filter((r) => !thin.has(r.slug)).map((r) => ({ slug: r.slug, updated_at: r.updated_at })),
+      /** How many published business pages are thin (noindex, not listed): for the report. */
+      thinBusinessCount: rows.filter((r) => thin.has(r.slug)).length,
       categories: [...dir.categories.values()].map((c) => ({ slug: c.slug, lastmod: c.lastmod })),
       cities: [...dir.cities.values()].filter((c) => c.count >= MIN_CITY_INDEX).map((c) => ({ slug: c.slug, lastmod: c.lastmod })),
       combos: dir.combos.filter((c) => c.count >= MIN_COMBO_INDEX).map((c) => ({ city: c.city, category: c.category, lastmod: c.lastmod })),

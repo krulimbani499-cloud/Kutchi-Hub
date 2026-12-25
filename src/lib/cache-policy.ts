@@ -36,7 +36,7 @@ export const EDGE = {
   page: { sMaxAge: 60, swr: 60 },
   /** Pages built from the plans table (pricing): rarely changed. */
   slow: { sMaxAge: 120, swr: 120 },
-  /** Pages that hardly ever change (about, privacy). Kept short all the same: no page may stay old for more than a few minutes. */
+  /** Pages that hardly ever change (about, privacy, terms, contact, disclaimer). Kept short all the same: no page may stay old for more than a few minutes. */
   static: { sMaxAge: 120, swr: 120 },
   /** The sitemap: only crawlers read it. */
   sitemap: { sMaxAge: 300, swr: 300 },
@@ -75,7 +75,9 @@ export function edgeProfileFor(pathname: string): EdgeProfile | null {
   // The sitemap (XML, not HTML): it sets its own Cache-Control; the edge cache keeps it only when that says "complete" (s-maxage >= 300).
   if (p === "/sitemap.xml") return "sitemap";
   // The travel enquiry page: the same HTML for everybody (the form is filled in and sent from the browser).
-  if (p === "/about" || p === "/privacy" || p === "/travel") return "static";
+  if (p === "/about" || p === "/privacy" || p === "/travel" || p === "/terms" || p === "/contact" || p === "/disclaimer") return "static";
+  // The blog: a new or edited article shows up within the "page" time.
+  if (p === "/blog" || /^\/blog\/[^/]+$/.test(p)) return "page";
   // /business/new is the (logged-in) add-a-business form, not a business page.
   if (p === "/business/new") return null;
   if (/^\/(business|category|city)\/[^/]+$/.test(p)) return "page";

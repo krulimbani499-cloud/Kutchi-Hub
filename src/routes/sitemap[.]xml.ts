@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 import { getSitemapData } from "@/lib/businesses.functions";
 import { listLivePackages } from "@/lib/travel-packages.functions";
+import { listPublishedPostsForSitemap } from "@/lib/blog.functions";
 import { packagePath } from "@/lib/travel-packages";
 import { BASE_URL } from "@/lib/seo";
 import { cacheControl } from "@/lib/cache-policy";
@@ -26,8 +27,11 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/all-business", changefreq: "daily", priority: "0.8" },
           { path: "/travel", changefreq: "weekly", priority: "0.7" },
           { path: "/about", changefreq: "monthly", priority: "0.5" },
+          { path: "/contact", changefreq: "yearly", priority: "0.4" },
           { path: "/privacy", changefreq: "yearly", priority: "0.3" },
-          { path: "/delete-account", changefreq: "yearly", priority: "0.3" },
+          { path: "/terms", changefreq: "yearly", priority: "0.3" },
+          { path: "/disclaimer", changefreq: "yearly", priority: "0.3" },
+          // (/delete-account is a utility page for signed-in people: not listed.)
         ];
 
         let complete = true;
@@ -54,6 +58,16 @@ export const Route = createFileRoute("/sitemap.xml")({
         try {
           const packages = await listLivePackages();
           for (const p of packages) entries.push({ path: packagePath(p.slug), changefreq: "weekly", priority: "0.6", lastmod: day(p.updatedAt) });
+        } catch {
+          complete = false;
+        }
+
+        // Blog articles (published ones). Read on its own, like the packages: no blog table yet is not an error.
+        try {
+          const posts = await listPublishedPostsForSitemap();
+          // The blog list is in the sitemap only once there is an article (an empty list is noindex).
+          if (posts.length > 0) entries.push({ path: "/blog", changefreq: "weekly", priority: "0.6" });
+          for (const p of posts) entries.push({ path: `/blog/${p.slug}`, changefreq: "monthly", priority: "0.6", lastmod: day(p.updatedAt) });
         } catch {
           complete = false;
         }

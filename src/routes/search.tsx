@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useInfiniteQuery, queryOptions, keepPreviousData } from "@tanstack/react-query";
-import { getCategories, searchBusinesses } from "@/lib/businesses.functions";
+import { getBrowsableCategories, searchBusinesses } from "@/lib/businesses.functions";
 import { Button } from "@/components/ui/button";
 import { Loader2, LocateFixed } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -66,8 +66,8 @@ const searchInfiniteOptions = (p: {
 });
 
 const categoriesQueryOptions = queryOptions({
-  queryKey: ["categories"],
-  queryFn: () => getCategories(),
+  queryKey: ["categories", "browsable"],
+  queryFn: () => getBrowsableCategories(),
   // The category list changes a few times a year: keep it for 10 minutes instead of asking again on every visit.
   staleTime: 10 * 60_000,
 });

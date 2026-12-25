@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
+import { createFileRoute, isNotFound, Link, notFound, redirect } from "@tanstack/react-router";
 import { ListingPageSkeleton } from "@/components/layout/PageSkeleton";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { getBannerAdsForCategory, getCategoryPageData } from "@/lib/businesses.functions";
@@ -6,6 +6,7 @@ import { CategoryBanner } from "@/components/category/CategoryBanner";
 import { ResultsHeader } from "@/components/search/ResultsHeader";
 import { StaticResults } from "@/components/search/StaticResults";
 import { CityChip, LandingFaq, LandingIntro, LinkChips } from "@/components/search/LandingContent";
+import { renamedCategory } from "@/lib/renamed-categories";
 import { categoryCopy, citySlug, landingFacts, landingHead, parseKeywords } from "@/lib/seo-landing";
 
 const categoryPageOptions = (slug: string) =>
@@ -32,8 +33,13 @@ export const Route = createFileRoute("/category/$slug")({
     if (!slug) throw notFound();
     if (location.pathname !== `/category/${slug}`) throw redirect({ to: "/category/$slug", params: { slug }, search: true, statusCode: 301 });
   },
-  loader: async ({ context, params }) => {
-    const data = await context.queryClient.ensureQueryData(categoryPageOptions(params.slug));
+  loader: async ({ context, params, location }) => {
+    const data = await context.queryClient.ensureQueryData(categoryPageOptions(params.slug)).catch((error) => {
+      // A category that was renamed or merged: links that were already shared keep working (301, with the query string).
+      const moved = isNotFound(error) ? renamedCategory(params.slug) : null;
+      if (moved) throw redirect({ href: `/category/${moved}${location.searchStr}`, statusCode: 301 });
+      throw error;
+    });
     // Does this category have a banner in ANY city? The banner shown to a visitor depends on their saved city (known only in the
     // browser), but whether to keep room for it is known here, so the page does not jump when it arrives.
     const anyBanners = await getBannerAdsForCategory({ data: { categoryId: data.category.id } }).then((b) => b.length > 0).catch(() => false);
