@@ -8,11 +8,16 @@ import { businessFaqs, businessIntro, type BusinessFacts, type SeoBusiness } fro
 export function BusinessSeoContent({ business, facts }: { business: SeoBusiness; facts: BusinessFacts }) {
   const intro = businessIntro(business, facts);
   const faqs = businessFaqs(business, facts);
+  // A full owner / editor description already says what the intro would; showing both reads as the same text twice.
+  const descriptionWords = (business.description ?? "").trim().split(/\s+/).filter(Boolean).length;
+  const showIntro = descriptionWords < 60;
   return (
     <>
-      <section data-business-intro>
-        <p className="text-sm leading-relaxed text-muted-foreground">{intro}</p>
-      </section>
+      {showIntro && (
+        <section data-business-intro>
+          <p className="text-sm leading-relaxed text-muted-foreground">{intro}</p>
+        </section>
+      )}
       {faqs.length > 0 && (
         <section data-business-faq aria-labelledby="business-faq-heading">
           <h2 id="business-faq-heading" className="mb-3 text-lg font-semibold text-foreground">

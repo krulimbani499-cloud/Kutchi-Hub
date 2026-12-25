@@ -169,7 +169,16 @@ export function BusinessDetail({ business, reviews: allReviews, photos, avgRatin
   const callNumbers = [business.phone, business.phone_secondary].filter((n): n is string => !!n);
   // The area (locality) goes after the street address unless the address already names it.
   const areaPart = business.area && !(business.address ?? "").toLowerCase().includes(business.area.toLowerCase()) ? business.area : null;
-  const addressLine = [business.address, areaPart, business.city, business.state, business.pincode].filter(Boolean).join(", ");
+  // Each part only once: an address that already ends in the city / state / pincode does not repeat it ("Khopoli, Khopoli").
+  const addressLine = [business.address, areaPart, business.city, business.state, business.pincode]
+    .map((p) => (p ?? "").trim())
+    .reduce<string[]>((acc, part) => {
+      if (!part) return acc;
+      const sofar = acc.join(", ").toLowerCase();
+      const esc = part.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(`(^|[^a-z0-9])${esc}([^a-z0-9]|$)`).test(sofar) ? acc : [...acc, part];
+    }, [])
+    .join(", ");
   const mapsHref = business.google_maps_url;
   // Cover first (the featured image, else the first photo), then the rest. The cover is added when it is not one of the
   // stored photos; it is never listed twice.
