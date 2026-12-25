@@ -48,36 +48,54 @@ const emojiMap: Record<string, string> = {
   b2b: "🤝",
 };
 
+// Categories whose emoji must not come from the icon or the words in the name (checked first).
+const slugEmoji: Record<string, string> = {
+  hospitals: "🏥",
+  "pan-parlour": "🍃",
+  "luxury-pan-parlour": "🍃",
+  "pressure-pump-and-electric-geyser": "🔧",
+};
+
 // Keyword-based fallback: any new category name/slug containing these words
-// gets an appropriate icon automatically.
+// gets an appropriate icon automatically. Short words are matched as whole words (\b) so that "car" is not found in "care", "bus" in
+// "business", "pet" in "petrol", "mart" in "smartphone", "sport" in "transport" or "it " in "grit ".
 const keywordMap: Array<[RegExp, string]> = [
+  [/\bseeds?\b/, "🌱"],
+  [/fruit/, "🍎"],
+  [/vegetable/, "🥬"],
+  [/\bpan\b.*(parlou?r|shop)|paan/, "🍃"],
+  [/^(?!.*(invest|financ)).*insur/, "🛡️"],
+  [/bike|2-wheeler|two.?wheeler|scooter/, "🏍️"],
+  [/tractor/, "🚜"],
+  [/auto.?electric/, "🔧"],
+  [/cattle|\bfeed\b|maize|grain/, "🌾"],
   [/restaur|food|dhaba|cafe|dine|eatery|kitchen|tiffin|thali|canteen/, "🍽️"],
   [/pizza|burger|fastfood|fast-food/, "🍔"],
   [/bakery|cake|sweet|mithai|dessert|ice.?cream/, "🍰"],
   [/tea|chai|coffee/, "☕"],
   [/juice|drink|beverage/, "🥤"],
-  [/grocery|kirana|supermarket|mart|store/, "🛒"],
+  [/grocery|kirana|supermarket|\bmart\b|store/, "🛒"],
   [/hotel|resort|lodge|stay|guest.?house|pg|hostel/, "🏨"],
   [/hospital|clinic|medical|nursing/, "🏥"],
   [/doctor|physician|physio|therap/, "🩺"],
   [/dentist|dental/, "🦷"],
   [/pharma|chemist|medicine|drug/, "💊"],
-  [/lab|diagnostic|pathology|xray|x-ray|scan/, "🧪"],
+  [/\blab|diagnostic|pathology|xray|x-ray|scanning centre/, "🧪"],
   [/eye|optical|optician/, "👓"],
-  [/vet|pet|animal/, "🐾"],
+  [/\bvet|\bpets?\b|animal/, "🐾"],
   [/school|college|coaching|tuition|academy|institute|educat|classes|tutor/, "🎓"],
   [/library|book/, "📚"],
   [/driving/, "🚗"],
-  [/car|auto|garage|mechanic|vehicle|bike|motor|scooter/, "🚙"],
+  [/\bcars?\b|auto|garage|mechanic|vehicle|motor/, "🚙"],
   [/taxi|cab|rental/, "🚕"],
-  [/bus|travel|tour|trip|holiday/, "🚌"],
+  [/\bbus(es)?\b|travel|tour|trip|holiday/, "🚌"],
   [/train|railway/, "🚆"],
   [/flight|airline|airport/, "✈️"],
-  [/petrol|fuel|pump|gas/, "⛽"],
+  [/petrol|fuel|\bgas\b/, "⛽"],
   [/salon|parlour|parlor|barber|haircut/, "💇"],
-  [/spa|beauty|makeup|cosmet/, "💆"],
+  [/\bspa\b|beauty|makeup|cosmet|personal.?care/, "💆"],
   [/gym|fitness|yoga|workout/, "🏋️"],
-  [/sport|cricket|football|game/, "⚽"],
+  [/\bsports?\b|cricket|football|\bgames?\b/, "⚽"],
   [/bank|atm|finance|loan|insur|invest|mutual|stock/, "🏦"],
   [/law|legal|advoc|court|notary/, "⚖️"],
   [/tax|ca |accountant|charter|audit/, "🧾"],
@@ -102,8 +120,8 @@ const keywordMap: Array<[RegExp, string]> = [
   [/water|purifier|ro /, "💧"],
   [/security|cctv|guard/, "🛡️"],
   [/media|news|advertis|marketing|design|print/, "📰"],
-  [/it |software|web|digital|tech/, "💻"],
-  [/b2b|whole.?sale|manufactur|industr|factory/, "🏭"],
+  [/\bit\b|software|web|digital|tech/, "💻"],
+  [/b2b|whole.?sale|manufactur|industr|factory|crucible|carbide/, "🏭"],
   [/ngo|charity|trust|social/, "🤝"],
   [/govern|municip|office/, "🏛️"],
 ];
@@ -111,6 +129,7 @@ const keywordMap: Array<[RegExp, string]> = [
 // Shared with the home "Popular Searches" row, so both show the same emoji for a category without an image.
 export function pickEmoji(icon: string | null, slug: string, name?: string) {
   const direct =
+    slugEmoji[slug] ??
     emojiMap[icon ?? ""] ??
     emojiMap[slug] ??
     emojiMap[slug.replace(/[^a-z0-9]+/g, "-")];

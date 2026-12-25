@@ -164,6 +164,21 @@ function ratedSentence(rated: RatedPick[]): string {
 
 // ---------------------------------------------------------------- titles (about 60 characters, never cut in the middle of a word)
 
+/**
+ * A title that ALWAYS ends with " | Kutchi Hub": the first of the bases that fits `max` characters with the suffix; if none does, the
+ * last (shortest) base is cut at a word boundary and given an ellipsis, never the suffix.
+ */
+export function brandTitle(bases: string[], max = 60): string {
+  const suffix = ` | ${SITE_NAME}`;
+  const fits = bases.find((b) => b.length + suffix.length <= max);
+  if (fits) return `${fits}${suffix}`;
+  const last = bases[bases.length - 1] ?? SITE_NAME;
+  const room = max - suffix.length - 1;
+  const cut = last.slice(0, room);
+  const atWord = cut.lastIndexOf(" ");
+  return `${(atWord > room * 0.5 ? cut.slice(0, atWord) : cut).replace(/[\s,;:\-–|]+$/, "")}…${suffix}`;
+}
+
 /** The first candidate that fits `max` characters; if none does, the shortest. */
 export function fitTitle(candidates: string[], max = 60): string {
   return candidates.find((c) => c.length <= max) ?? [...candidates].sort((a, b) => a.length - b.length)[0];
@@ -201,8 +216,8 @@ export function comboCopy(o: { category: string; city: string; facts: LandingFac
   const n = facts.count;
   const head = `${cat} in ${city}`;
 
-  // About 60 characters: the long suffix when it fits, a shorter one when it does not, none for a long category name.
-  const title = fitTitle([`${head} | Kutchi Patidar Businesses - ${SITE_NAME}`, `${head} | Kutchi Patidar Businesses`, `${head} | ${SITE_NAME}`, head]);
+  // About 60 characters, always ending "| Kutchi Hub": the longer wording when it fits, else a shorter one (a long name is cut, never the brand).
+  const title = brandTitle([`${head} - Kutchi Patidar Businesses`, head]);
 
   const found = `${head}: find ${n} trusted Kutchi Kadva Patidar ${plural(n, "business", "businesses")}.`;
   const options = [
@@ -273,18 +288,16 @@ export function categoryCopy(o: { category: string; facts: LandingFacts; cities:
   // A category nobody is listed under yet: its own wording ("0 Listings" is not a title). The page is noindex.
   if (n === 0) {
     return tidyCopy({
-      title: fitTitle([`${cat} Directory | ${SITE_NAME}`, `${cat} | ${SITE_NAME}`, cat]),
+      title: brandTitle([`${cat} Directory`, cat]),
       description: `No business is listed under ${cat} on ${SITE_NAME} yet. Browse other categories or add your business to the directory.`,
       intro: [`${SITE_NAME} has no business listed under ${cat} yet. If you run one, add it to the directory so customers can call or WhatsApp you.`],
       faq: [],
     });
   }
 
-  const title = fitTitle([
-    ...(c > 1 ? [`${head} – ${n} Listings in ${c} Cities | ${SITE_NAME}`, `${head} – ${n} Listings in ${c} Cities`] : []),
-    `${head} – ${n} ${plural(n, "Listing", "Listings")} | ${SITE_NAME}`,
+  const title = brandTitle([
+    ...(c > 1 ? [`${head} – ${n} Listings in ${c} Cities`] : []),
     `${head} – ${n} ${plural(n, "Listing", "Listings")}`,
-    `${head} | ${SITE_NAME}`,
     head,
   ]);
 
@@ -325,11 +338,7 @@ export function cityCopy(o: { city: string; facts: LandingFacts; categories: Cat
   const top = categories.slice(0, 3).map((x) => x.name);
   const head = `Top Businesses in ${city}`;
 
-  const title = fitTitle([
-    `${head} – ${n} ${plural(n, "Listing", "Listings")} | ${SITE_NAME}`,
-    `${head} | ${SITE_NAME}`,
-    head,
-  ]);
+  const title = brandTitle([`${head} – ${n} ${plural(n, "Listing", "Listings")}`, head]);
 
   const description = fitDescription(
     (names) => `${n} ${plural(n, "business", "businesses")} in ${city}${k > 1 ? `, across ${k} categories` : ""}${names.length ? ` such as ${sayList(names)}` : ""}. ${CTA}`,

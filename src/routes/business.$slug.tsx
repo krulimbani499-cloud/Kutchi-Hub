@@ -16,6 +16,7 @@ import {
 import { listBusinessProducts } from "@/lib/products.functions";
 import { publicPhotoPath } from "@/lib/business-photos";
 import { renamedSlug } from "@/lib/renamed-slugs";
+import { distinctPhotoCount, isThinBusiness } from "@/lib/seo-thresholds";
 import ogImage from "@/assets/kutchi-hub-og.jpg";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -75,6 +76,11 @@ export const Route = createFileRoute("/business/$slug")({
       { name: "twitter:image", content: shareImage },
       { name: "twitter:image:alt", content: name },
     ];
+    // A listing with a very short description and fewer than two pictures has too little to read: it stays open to visitors but is kept
+    // out of search results (links on it are still followed). Same rule as the sitemap (seo-thresholds.ts).
+    if (isThinBusiness({ description: b.description, photoCount: distinctPhotoCount(b.featured_image_url || b.featured_image, (ld?.photos ?? []).map((p) => p.url)) })) {
+      meta.push(NOINDEX_META);
+    }
     const faqs = businessFaqs(business, { productNames: ld?.productNames });
     const faqJsonLd = businessFaqLd(faqs);
     return {

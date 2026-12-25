@@ -15,7 +15,9 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AllBusinessRouteImport } from './routes/all-business'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CategoriesRouteImport } from './routes/categories'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DeleteAccountRouteImport } from './routes/delete-account'
+import { Route as DisclaimerRouteImport } from './routes/disclaimer'
 import { Route as EventsRouteImport } from './routes/events'
 import { Route as ListYourBusinessRouteImport } from './routes/list-your-business'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -23,12 +25,15 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TravelAdminRouteImport } from './routes/travel-admin'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedFavoritesRouteImport } from './routes/_authenticated/favorites'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as ApiClientErrorRouteImport } from './routes/api.client-error'
+import { Route as BlogIndexRouteImport } from './routes/blog.index'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as BusinessSlugRouteImport } from './routes/business.$slug'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as CitySlugRouteImport } from './routes/city.$slug'
@@ -72,9 +77,19 @@ const CategoriesRoute = CategoriesRouteImport.update({
   path: '/categories',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DeleteAccountRoute = DeleteAccountRouteImport.update({
   id: '/delete-account',
   path: '/delete-account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DisclaimerRoute = DisclaimerRouteImport.update({
+  id: '/disclaimer',
+  path: '/disclaimer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EventsRoute = EventsRouteImport.update({
@@ -112,6 +127,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TravelAdminRoute = TravelAdminRouteImport.update({
   id: '/travel-admin',
   path: '/travel-admin',
@@ -140,6 +160,16 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
 const ApiClientErrorRoute = ApiClientErrorRouteImport.update({
   id: '/api/client-error',
   path: '/api/client-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/blog/$slug',
+  path: '/blog/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BusinessSlugRoute = BusinessSlugRouteImport.update({
@@ -218,7 +248,9 @@ export interface FileRoutesByFullPath {
   '/all-business': typeof AllBusinessRoute
   '/auth': typeof AuthRoute
   '/categories': typeof CategoriesRoute
+  '/contact': typeof ContactRoute
   '/delete-account': typeof DeleteAccountRoute
+  '/disclaimer': typeof DisclaimerRoute
   '/events': typeof EventsRoute
   '/list-your-business': typeof ListYourBusinessRoute
   '/pricing': typeof PricingRoute
@@ -226,17 +258,20 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/travel-admin': typeof TravelAdminRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/favorites': typeof AuthenticatedFavoritesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/client-error': typeof ApiClientErrorRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/business/$slug': typeof BusinessSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/city/$slug': typeof CitySlugRoute
   '/photo/$': typeof PhotoSplatRoute
   '/travel/flight-booking': typeof TravelFlightBookingRoute
+  '/blog/': typeof BlogIndexRoute
   '/travel/': typeof TravelIndexRoute
   '/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
@@ -252,7 +287,9 @@ export interface FileRoutesByTo {
   '/all-business': typeof AllBusinessRoute
   '/auth': typeof AuthRoute
   '/categories': typeof CategoriesRoute
+  '/contact': typeof ContactRoute
   '/delete-account': typeof DeleteAccountRoute
+  '/disclaimer': typeof DisclaimerRoute
   '/events': typeof EventsRoute
   '/list-your-business': typeof ListYourBusinessRoute
   '/pricing': typeof PricingRoute
@@ -260,17 +297,20 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/travel-admin': typeof TravelAdminRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/favorites': typeof AuthenticatedFavoritesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/client-error': typeof ApiClientErrorRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/business/$slug': typeof BusinessSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/city/$slug': typeof CitySlugRoute
   '/photo/$': typeof PhotoSplatRoute
   '/travel/flight-booking': typeof TravelFlightBookingRoute
+  '/blog': typeof BlogIndexRoute
   '/travel': typeof TravelIndexRoute
   '/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
@@ -288,7 +328,9 @@ export interface FileRoutesById {
   '/all-business': typeof AllBusinessRoute
   '/auth': typeof AuthRoute
   '/categories': typeof CategoriesRoute
+  '/contact': typeof ContactRoute
   '/delete-account': typeof DeleteAccountRoute
+  '/disclaimer': typeof DisclaimerRoute
   '/events': typeof EventsRoute
   '/list-your-business': typeof ListYourBusinessRoute
   '/pricing': typeof PricingRoute
@@ -296,17 +338,20 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/travel-admin': typeof TravelAdminRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/favorites': typeof AuthenticatedFavoritesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/api/client-error': typeof ApiClientErrorRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/business/$slug': typeof BusinessSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/city/$slug': typeof CitySlugRoute
   '/photo/$': typeof PhotoSplatRoute
   '/travel/flight-booking': typeof TravelFlightBookingRoute
+  '/blog/': typeof BlogIndexRoute
   '/travel/': typeof TravelIndexRoute
   '/_authenticated/business/new': typeof AuthenticatedBusinessNewRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
@@ -324,7 +369,9 @@ export interface FileRouteTypes {
     | '/all-business'
     | '/auth'
     | '/categories'
+    | '/contact'
     | '/delete-account'
+    | '/disclaimer'
     | '/events'
     | '/list-your-business'
     | '/pricing'
@@ -332,17 +379,20 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/search'
     | '/sitemap.xml'
+    | '/terms'
     | '/travel-admin'
     | '/admin'
     | '/dashboard'
     | '/favorites'
     | '/settings'
     | '/api/client-error'
+    | '/blog/$slug'
     | '/business/$slug'
     | '/category/$slug'
     | '/city/$slug'
     | '/photo/$'
     | '/travel/flight-booking'
+    | '/blog/'
     | '/travel/'
     | '/business/new'
     | '/api/push/dispatch'
@@ -358,7 +408,9 @@ export interface FileRouteTypes {
     | '/all-business'
     | '/auth'
     | '/categories'
+    | '/contact'
     | '/delete-account'
+    | '/disclaimer'
     | '/events'
     | '/list-your-business'
     | '/pricing'
@@ -366,17 +418,20 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/search'
     | '/sitemap.xml'
+    | '/terms'
     | '/travel-admin'
     | '/admin'
     | '/dashboard'
     | '/favorites'
     | '/settings'
     | '/api/client-error'
+    | '/blog/$slug'
     | '/business/$slug'
     | '/category/$slug'
     | '/city/$slug'
     | '/photo/$'
     | '/travel/flight-booking'
+    | '/blog'
     | '/travel'
     | '/business/new'
     | '/api/push/dispatch'
@@ -393,7 +448,9 @@ export interface FileRouteTypes {
     | '/all-business'
     | '/auth'
     | '/categories'
+    | '/contact'
     | '/delete-account'
+    | '/disclaimer'
     | '/events'
     | '/list-your-business'
     | '/pricing'
@@ -401,17 +458,20 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/search'
     | '/sitemap.xml'
+    | '/terms'
     | '/travel-admin'
     | '/_authenticated/admin'
     | '/_authenticated/dashboard'
     | '/_authenticated/favorites'
     | '/_authenticated/settings'
     | '/api/client-error'
+    | '/blog/$slug'
     | '/business/$slug'
     | '/category/$slug'
     | '/city/$slug'
     | '/photo/$'
     | '/travel/flight-booking'
+    | '/blog/'
     | '/travel/'
     | '/_authenticated/business/new'
     | '/api/push/dispatch'
@@ -429,7 +489,9 @@ export interface RootRouteChildren {
   AllBusinessRoute: typeof AllBusinessRoute
   AuthRoute: typeof AuthRoute
   CategoriesRoute: typeof CategoriesRoute
+  ContactRoute: typeof ContactRoute
   DeleteAccountRoute: typeof DeleteAccountRoute
+  DisclaimerRoute: typeof DisclaimerRoute
   EventsRoute: typeof EventsRoute
   ListYourBusinessRoute: typeof ListYourBusinessRoute
   PricingRoute: typeof PricingRoute
@@ -437,13 +499,16 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SearchRoute: typeof SearchRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TermsRoute: typeof TermsRoute
   TravelAdminRoute: typeof TravelAdminRoute
   ApiClientErrorRoute: typeof ApiClientErrorRoute
+  BlogSlugRoute: typeof BlogSlugRoute
   BusinessSlugRoute: typeof BusinessSlugRoute
   CategorySlugRoute: typeof CategorySlugRoute
   CitySlugRoute: typeof CitySlugRoute
   PhotoSplatRoute: typeof PhotoSplatRoute
   TravelFlightBookingRoute: typeof TravelFlightBookingRoute
+  BlogIndexRoute: typeof BlogIndexRoute
   TravelIndexRoute: typeof TravelIndexRoute
   ApiPushDispatchRoute: typeof ApiPushDispatchRoute
   CategorySlugCityRoute: typeof CategorySlugCityRoute
@@ -495,11 +560,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CategoriesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/delete-account': {
       id: '/delete-account'
       path: '/delete-account'
       fullPath: '/delete-account'
       preLoaderRoute: typeof DeleteAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/disclaimer': {
+      id: '/disclaimer'
+      path: '/disclaimer'
+      fullPath: '/disclaimer'
+      preLoaderRoute: typeof DisclaimerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/events': {
@@ -551,6 +630,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/travel-admin': {
       id: '/travel-admin'
       path: '/travel-admin'
@@ -591,6 +677,20 @@ declare module '@tanstack/react-router' {
       path: '/api/client-error'
       fullPath: '/api/client-error'
       preLoaderRoute: typeof ApiClientErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/blog/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/business/$slug': {
@@ -717,7 +817,9 @@ const rootRouteChildren: RootRouteChildren = {
   AllBusinessRoute: AllBusinessRoute,
   AuthRoute: AuthRoute,
   CategoriesRoute: CategoriesRoute,
+  ContactRoute: ContactRoute,
   DeleteAccountRoute: DeleteAccountRoute,
+  DisclaimerRoute: DisclaimerRoute,
   EventsRoute: EventsRoute,
   ListYourBusinessRoute: ListYourBusinessRoute,
   PricingRoute: PricingRoute,
@@ -725,13 +827,16 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SearchRoute: SearchRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TermsRoute: TermsRoute,
   TravelAdminRoute: TravelAdminRoute,
   ApiClientErrorRoute: ApiClientErrorRoute,
+  BlogSlugRoute: BlogSlugRoute,
   BusinessSlugRoute: BusinessSlugRoute,
   CategorySlugRoute: CategorySlugRoute,
   CitySlugRoute: CitySlugRoute,
   PhotoSplatRoute: PhotoSplatRoute,
   TravelFlightBookingRoute: TravelFlightBookingRoute,
+  BlogIndexRoute: BlogIndexRoute,
   TravelIndexRoute: TravelIndexRoute,
   ApiPushDispatchRoute: ApiPushDispatchRoute,
   CategorySlugCityRoute: CategorySlugCityRoute,

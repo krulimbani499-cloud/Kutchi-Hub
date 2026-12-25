@@ -1,12 +1,13 @@
 // The "<Category> in <City>" landing page, at /category/<category>/<city>. (The older address
 // /city/<city>/category/<category> redirects here.)
-import { Link, notFound, redirect } from "@tanstack/react-router";
+import { isNotFound, Link, notFound, redirect } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions, type QueryClient } from "@tanstack/react-query";
 import { getBannerAdsForCategory, getCityCategoryPageData } from "@/lib/businesses.functions";
 import { ResultsHeader } from "@/components/search/ResultsHeader";
 import { StaticResults } from "@/components/search/StaticResults";
 import { CategoryChip, CityChip, LandingFaq, LandingIntro, LinkChips } from "@/components/search/LandingContent";
 import { CategoryBanner } from "@/components/category/CategoryBanner";
+import { renamedCategory } from "@/lib/renamed-categories";
 import { citySlug, comboCopy, comboPath, landingFacts, landingHead, parseKeywords } from "@/lib/seo-landing";
 import { MIN_COMBO_INDEX } from "@/lib/seo-thresholds";
 
@@ -29,8 +30,13 @@ export function redirectToCanonicalCombo(o: { city: string; category: string; pa
   }
 }
 
-export async function loadCityCategory(queryClient: QueryClient, city: string, category: string) {
-  const data = await queryClient.ensureQueryData(comboPageOptions(city, category));
+export async function loadCityCategory(queryClient: QueryClient, city: string, category: string, searchStr = "") {
+  const data = await queryClient.ensureQueryData(comboPageOptions(city, category)).catch((error) => {
+    // A category that was renamed or merged: the old address is sent on (301) to the same city under the new category.
+    const moved = isNotFound(error) ? renamedCategory(category) : null;
+    if (moved) throw redirect({ href: `${comboPath(city, moved)}${searchStr}`, statusCode: 301 });
+    throw error;
+  });
   // The category banner is loaded with the page (it needs the category id): it is in the server-rendered page and in the
   // page data, so it never pops in later and pushes the list down. A failing banner never breaks the page.
   const banners = await getBannerAdsForCategory({ data: { categoryId: data.category.id, city: data.cityName } }).catch(() => []);

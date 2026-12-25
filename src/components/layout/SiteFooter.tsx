@@ -18,12 +18,14 @@ import {
   siteWhatsappHref,
 } from "@/lib/contact";
 
-const TOP_CATEGORIES = [
+// Only categories that have published listings (an empty category page is not for visitors or search engines).
+const TOP_CATEGORIES: Array<{ slug: string; key?: string; label?: string }> = [
+  { slug: "building-materials", label: "Building Materials" },
+  { slug: "plywood-hardware", label: "Plywood & Hardware" },
+  { slug: "door-manufacturing", label: "Door Manufacturing" },
+  { slug: "furniture", label: "Furniture" },
   { slug: "restaurants", key: "cat.restaurants" },
   { slug: "hospitals", key: "cat.hospitals" },
-  { slug: "clinic", key: "cat.clinic" },
-  { slug: "grocery", key: "cat.grocery" },
-  { slug: "hotels", key: "cat.hotels" },
 ];
 
 export function SiteFooter() {
@@ -52,6 +54,9 @@ export function SiteFooter() {
             <li><Link to="/business/new" className="hover:text-primary">{t("nav.listBusiness")}</Link></li>
             <li><Link to="/events" className="hover:text-primary">{t("footer.events")}</Link></li>
             <li><Link to="/travel" className="hover:text-primary">{t("nav.travel")}</Link></li>
+            <li><Link to="/blog" className="hover:text-primary">Blog</Link></li>
+            <li><Link to="/about" className="hover:text-primary">About us</Link></li>
+            <li><Link to="/contact" className="hover:text-primary">Contact us</Link></li>
           </ul>
         </div>
 
@@ -60,7 +65,7 @@ export function SiteFooter() {
           <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm text-muted-foreground">
             {TOP_CATEGORIES.map((c) => (
               <li key={c.slug}>
-                <Link to="/category/$slug" params={{ slug: c.slug }} className="hover:text-primary">{t(c.key)}</Link>
+                <Link to="/category/$slug" params={{ slug: c.slug }} className="hover:text-primary">{c.key ? t(c.key) : c.label}</Link>
               </li>
             ))}
           </ul>
@@ -131,7 +136,12 @@ export function SiteFooter() {
       </div>
       <div className="flex flex-col items-center justify-center gap-2 border-t border-border px-4 py-4 text-xs text-muted-foreground sm:flex-row sm:gap-4">
         <span>&copy; {year} Kutchi Hub. {t("footer.rights")}</span>
-        <span className="flex items-center gap-4">
+        <span className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          <Link to="/about" className="hover:text-primary">About</Link>
+          <Link to="/contact" className="hover:text-primary">Contact</Link>
+          <Link to="/blog" className="hover:text-primary">Blog</Link>
+          <Link to="/terms" className="hover:text-primary">Terms</Link>
+          <Link to="/disclaimer" className="hover:text-primary">Disclaimer</Link>
           <Link to="/privacy" className="hover:text-primary">{t("footer.privacy")}</Link>
           <Link to="/delete-account" className="hover:text-primary">{t("footer.deleteAccount")}</Link>
         </span>

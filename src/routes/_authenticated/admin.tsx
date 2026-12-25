@@ -24,6 +24,7 @@ import { adminListReports, adminUpdateReport } from "@/lib/reports.functions";
 import { adminPlanOverview } from "@/lib/plans.functions";
 import { getIsAdmin } from "@/lib/businesses.functions";
 import { EventsManager } from "@/components/admin/EventsManager";
+import { BlogManager } from "@/components/admin/BlogManager";
 import { PlansManager } from "@/components/admin/PlansManager";
 import { AdSlotsManager } from "@/components/admin/AdSlotsManager";
 import { PushTestCard } from "@/components/admin/PushTestCard";
@@ -288,6 +289,7 @@ function AdminPage() {
           <TabsTrigger value="reports">Reports</TabsTrigger>
           <TabsTrigger value="review-reports">Reported reviews</TabsTrigger>
           <TabsTrigger value="events">Events</TabsTrigger>
+          <TabsTrigger value="blog">Blog</TabsTrigger>
           <TabsTrigger value="plans">Plans</TabsTrigger>
           <TabsTrigger value="adslots">Ad Slots</TabsTrigger>
           <TabsTrigger value="subs">Subscriptions</TabsTrigger>
@@ -486,6 +488,9 @@ function AdminPage() {
         </TabsContent>
         <TabsContent value="events" className="mt-0">
           <EventsManager />
+        </TabsContent>
+        <TabsContent value="blog" className="mt-0">
+          <BlogManager />
         </TabsContent>
         <TabsContent value="plans" className="mt-0">
           <PlansManager />
