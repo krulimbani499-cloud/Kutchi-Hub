@@ -1,6 +1,6 @@
 import { ReactNode, useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { BUSINESS_PHOTOS_BUCKET, SIGNED_BUSINESS_PHOTO_TTL_SECONDS, getBusinessPhotoStorageKey } from "@/lib/business-photos";
+import { BUSINESS_PHOTOS_BUCKET, SIGNED_BUSINESS_PHOTO_TTL_SECONDS, getBusinessPhotoStorageKey, imgPath } from "@/lib/business-photos";
 
 // ---- Signed URLs for stored photos ------------------------------------------------------------------------------------
 // One signed URL per stored photo, shared by every <img> on the page, and:
@@ -12,7 +12,7 @@ import { BUSINESS_PHOTOS_BUCKET, SIGNED_BUSINESS_PHOTO_TTL_SECONDS, getBusinessP
 //     ("contain" = scaled down in proportion, NEVER cropped; width alone would keep the original height and crop the sides).
 type Cached = { url: string; expires: number };
 
-const STORE_KEY = "kh:signed-photos:v1";
+const STORE_KEY = "kh:signed-photos:v2"; // v2: resized pictures come from /img (Cloudflare), not Supabase
 const MAX_STORED = 400;
 const FLUSH_MS = 15;
 const REUSE_MS = SIGNED_BUSINESS_PHOTO_TTL_SECONDS * 1000 * 0.5;
@@ -93,23 +93,10 @@ function signedUrlFor(key: string, width?: number): Promise<string> {
   if (inFlight) return inFlight;
   let promise: Promise<string>;
   if (width && !resizeBroken) {
-    // Resized: signed on its own (the size is part of the token). On any failure the caller falls back to the original.
-    promise = supabase.storage
-      .from(BUSINESS_PHOTOS_BUCKET)
-      .createSignedUrl(key, SIGNED_BUSINESS_PHOTO_TTL_SECONDS, { transform: { width: Math.round(width), resize: "contain", quality: width >= 1200 ? 85 : 72 } })
-      .then(({ data, error }) => {
-        const url = error ? "" : data?.signedUrl ?? "";
-        if (url) {
-          memory.set(id, { url, expires: Date.now() + REUSE_MS });
-          saveStoreSoon();
-        }
-        pending.delete(id);
-        return url;
-      })
-      .catch(() => {
-        pending.delete(id);
-        return "";
-      });
+    // Resized by Cloudflare (/img, lib/image-proxy.server.ts): a fixed address, no signing call. It serves files of published
+    // businesses only; for anything else the <img> fails and the caller falls back to the signed original (fallBackToOriginal).
+    promise = Promise.resolve(imgPath(BUSINESS_PHOTOS_BUCKET, key, width));
+    memory.set(id, { url: imgPath(BUSINESS_PHOTOS_BUCKET, key, width), expires: Date.now() + REUSE_MS });
   } else {
     promise = new Promise<string>((resolve) => {
       queue.push({ key, resolve });
@@ -120,16 +107,26 @@ function signedUrlFor(key: string, width?: number): Promise<string> {
   return promise;
 }
 
-/** A public (non-signed) storage picture as a resized one, e.g. category icons. */
+/** A public (non-signed) storage picture as a resized one (banners, category icons), scaled down by Cloudflare (/img). */
 export function resizedPublicUrl(url: string, width: number): string {
-  if (resizeBroken || !url.includes("/storage/v1/object/public/")) return url;
-  // resize=contain: scaled down in proportion. Without it a width alone keeps the ORIGINAL height and crops the sides.
-  return `${url.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/")}?width=${Math.round(width)}&quality=72&resize=contain`;
+  if (resizeBroken) return url;
+  const m = /\/storage\/v1\/object\/public\/([a-z-]+)\/([^?#]+)/.exec(url);
+  if (!m) return url;
+  let key: string;
+  try {
+    key = decodeURIComponent(m[2]);
+  } catch {
+    return url;
+  }
+  return imgPath(m[1], key, width);
 }
 
-/** Call when a resized picture failed to load: from now on the originals are used. */
+/**
+ * Called when a resized picture failed to load. The caller then shows its own original; other pictures keep using the resized
+ * ones (one picture that cannot be served, e.g. of an unpublished listing, must not make every picture full size).
+ */
 export function markResizeBroken() {
-  resizeBroken = true;
+  /* nothing global on purpose */
 }
 
 /**
@@ -179,7 +176,6 @@ export function useBusinessPhotoSrc(src: string | null | undefined, width?: numb
 
   const fallBackToOriginal = useCallback(() => {
     if (original || !width) return false;
-    markResizeBroken();
     setOriginal(true);
     return true;
   }, [original, width]);

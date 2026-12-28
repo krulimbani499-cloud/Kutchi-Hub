@@ -30,11 +30,11 @@ async function photoSources(): Promise<PhotoSources> {
       if (gallery.error || cover.error) throw new Error("photo lookup failed");
       return gallery.data.length > 0 || cover.data.length > 0;
     },
-    async signedUrl(key, width) {
+    async signedUrl(key) {
       const { data, error } = await supabase.storage
         .from(BUSINESS_PHOTOS_BUCKET)
-        // "contain" = scaled down in proportion, never cropped (the same settings as the pictures on the site).
-        .createSignedUrl(key, SIGNED_URL_SECONDS, { transform: { width, resize: "contain", quality: width >= 1200 ? 85 : 72 } });
+        // The original: Supabase's paid resizing is not used; the picture is scaled down by Cloudflare (lib/image-proxy.server.ts).
+        .createSignedUrl(key, SIGNED_URL_SECONDS);
       return error ? null : (data?.signedUrl ?? null);
     },
     fetch,

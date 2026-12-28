@@ -50,3 +50,12 @@ export function publicPhotoPath(value: string | null | undefined, width: PublicP
   if (!key || !listingPhotoBusinessId(key)) return value?.trim() || null;
   return `/photo/${key}?w=${width}`;
 }
+
+/** The widths /img serves (lib/image-proxy.server.ts): a fixed list, because Cloudflare bills each new size of a picture. */
+export const IMG_WIDTHS = [120, 240, 480, 800, 1200, 1600] as const;
+export const snapWidth = (w: number) => IMG_WIDTHS.find((x) => x >= w) ?? IMG_WIDTHS[IMG_WIDTHS.length - 1];
+
+/** A stored picture, scaled down by Cloudflare: /img/<bucket>/<path>?w=<width>. */
+export function imgPath(bucket: string, key: string, width: number): string {
+  return `/img/${bucket}/${key.split("/").map(encodeURIComponent).join("/")}?w=${snapWidth(width)}`;
+}

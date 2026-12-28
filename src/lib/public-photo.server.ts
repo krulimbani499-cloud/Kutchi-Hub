@@ -106,13 +106,13 @@ export async function servePublicPhoto(request: Request, sources: () => Promise<
     }
     // Only these headers: nothing storage sends is passed on.
     const headers = new Headers({ "content-type": type, "cache-control": FOUND_CACHE, vary: "Accept", "x-content-type-options": "nosniff" });
-    const length = picture.headers.get("content-length");
-    if (length && !picture.headers.has("content-encoding")) headers.set("content-length", length);
-    if (request.method === "HEAD") {
-      await body.cancel();
-      return new Response(null, { status: 200, headers });
-    }
-    return new Response(body, { status: 200, headers });
+    // Scaled down by Cloudflare (Supabase's paid resizing is not used). Without the Images binding: the original.
+    const bytes = new Uint8Array(await new Response(body).arrayBuffer());
+    const { resizeBytes } = await import("./image-proxy.server");
+    const resized = await resizeBytes(bytes, asked.width, accept.startsWith("image/webp"));
+    if (resized) headers.set("content-type", resized.type);
+    if (request.method === "HEAD") return new Response(null, { status: 200, headers });
+    return new Response(resized ? resized.body : (bytes as BodyInit), { status: 200, headers });
   } catch {
     // The error itself is not logged: a failed fetch can name the signed URL.
     console.error("[photo] could not serve", asked.key);

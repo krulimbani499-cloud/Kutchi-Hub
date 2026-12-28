@@ -14,7 +14,10 @@
   "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "observability": { "enabled": true },
   // Smart Placement: Cloudflare runs the Worker near the database (Supabase is in Mumbai) when most of its time is spent waiting for it.
-  "placement": { "mode": "smart" }
+  "placement": { "mode": "smart" },
+  // Cloudflare Images: scales stored pictures down for /img and /photo (lib/image-proxy.server.ts) instead of Supabase's paid resizing.
+  // Free plan: 5,000 different picture sizes a month; the resized copies are then served from the cache.
+  "images": { "binding": "IMAGES" }
   // No "routes" / custom domains here on purpose: a deploy only goes to https://kutchi-hub.<your-subdomain>.workers.dev.
   // The secrets are NOT here: see docs/cloudflare-secrets.md.
 }

@@ -143,6 +143,11 @@ export default {
       };
       const waitUntil = (p: Promise<unknown>) => ctx.waitUntil(p);
       // Listing pictures keep what their own answer says (a day); pages follow the profiles of cache-policy.ts.
+      // Stored pictures scaled down by Cloudflare (lib/image-proxy.server.ts), kept by the cache for a week.
+      if (url.pathname.startsWith("/img/")) {
+        const { serveResizedImage } = await import("./lib/image-proxy.server");
+        return await serveWithResponseCache({ request, cache: workersCache(), produce: (req) => serveResizedImage(req), waitUntil });
+      }
       if (url.pathname.startsWith("/photo/")) {
         return await serveWithResponseCache({ request, cache: workersCache(), produce: async (req) => handler.fetch(req, env, ctx), waitUntil });
       }
