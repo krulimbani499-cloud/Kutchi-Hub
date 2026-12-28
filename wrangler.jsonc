@@ -17,7 +17,9 @@
   "placement": { "mode": "smart" },
   // Cloudflare Images: scales stored pictures down for /img and /photo (lib/image-proxy.server.ts) instead of Supabase's paid resizing.
   // Free plan: 5,000 different picture sizes a month; the resized copies are then served from the cache.
-  "images": { "binding": "IMAGES" }
+  "images": { "binding": "IMAGES" },
+  // Every 2 minutes: a few big stored pictures are saved smaller (lib/photo-compress.server.ts); with nothing to do it is one quick query.
+  "triggers": { "crons": ["*/2 * * * *"] }
   // No "routes" / custom domains here on purpose: a deploy only goes to https://kutchi-hub.<your-subdomain>.workers.dev.
   // The secrets are NOT here: see docs/cloudflare-secrets.md.
 }

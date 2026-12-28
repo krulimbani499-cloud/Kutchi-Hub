@@ -122,6 +122,12 @@ function workersCache(): CacheLike | null {
 type WorkerContext = { waitUntil: (p: Promise<unknown>) => void; passThroughOnException?: () => void };
 
 export default {
+  // Cron Trigger (wrangler.jsonc): shrinks big stored pictures so Supabase Storage stays inside the Free plan (lib/photo-compress.server.ts).
+  async scheduled(_event: unknown, env: { IMAGES?: unknown }, ctx: WorkerContext) {
+    const { compressStoredPhotos } = await import("./lib/photo-compress.server");
+    ctx.waitUntil(compressStoredPhotos(env?.IMAGES as Parameters<typeof compressStoredPhotos>[0]).catch(() => console.error("[compress] run failed")));
+  },
+
   async fetch(request: Request, env: unknown, ctx: WorkerContext) {
     try {
       const url = new URL(request.url);
