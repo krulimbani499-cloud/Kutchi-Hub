@@ -12,7 +12,7 @@ import { pictureTypeOf } from "./public-photo.server";
 
 const MAX_SIDE = 2000;
 const QUALITY = 85;
-const PER_RUN = 6;
+const PER_RUN = 12; // about 3 subrequests each: well under the 50 a run may make
 
 type Row = { bucket_id: string; name: string; size: number; mimetype: string | null };
 type ImagesBinding = {
