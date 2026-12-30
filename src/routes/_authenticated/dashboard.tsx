@@ -105,6 +105,8 @@ It will disappear from the website. Its subscription and payment history are kep
     s === "new" ? "default" : s === "contacted" ? "secondary" : s === "closed" ? "outline" : "destructive";
 
   const newEnquiryCount = enquiries.filter((e) => e.status === "new").length;
+  // Analytics only for listings that are live on the site; pending / draft / archived ones have no visitors to count.
+  const listedBusinesses = data.businesses.filter((b) => b.status === "published");
   const pendingClaimCount = data.claims.filter((c) => c.status === "pending").length;
 
   return (
@@ -150,7 +152,7 @@ It will disappear from the website. Its subscription and payment history are kep
               <Badge className="ml-2 bg-[#ff6a00] text-white">{newEnquiryCount} new</Badge>
             )}
           </TabsTrigger>
-          {data.businesses.length > 0 && (
+          {listedBusinesses.length > 0 && (
             <TabsTrigger value="analytics">
               <BarChart3 className="mr-1 h-4 w-4" />
               Analytics
@@ -318,7 +320,7 @@ It will disappear from the website. Its subscription and payment history are kep
           </Card>
         </TabsContent>
 
-        {data.businesses.length > 0 && (
+        {listedBusinesses.length > 0 && (
           <TabsContent value="analytics">
             <Card>
               <CardHeader>
@@ -329,7 +331,7 @@ It will disappear from the website. Its subscription and payment history are kep
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  {data.businesses.map((b) => (
+                  {listedBusinesses.map((b) => (
                     <BusinessAnalyticsCard
                       key={b.id}
                       businessId={b.id}
